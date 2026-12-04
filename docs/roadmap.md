@@ -12,8 +12,8 @@
 | 3A | Argon2id, persistent hashed bearer tokens, request-local principals and authorization policies | Implemented; [CI passed](https://github.com/lavertia/laravel-dart-framework/actions/runs/47295113442) on 0.7.0-dev.1 |
 | 3B | SQL identity provider, role permissions, registration/login, password change/reset, email verification, session cookies, CSRF, shared SQL rate limits | Implemented; [CI passed](https://github.com/lavertia/laravel-dart-framework/actions/runs/47297076143) on 0.8.0-dev.1 |
 | 4A | Cache contract, memory LRU, Redis TLS client, atomic add, JSON cache repository and lifecycle | Implemented; [CI passed](https://github.com/lavertia/laravel-dart-framework/actions/runs/47297352911) on 0.9.0-dev.1 |
-| 4B | SQL/Redis queues, workers, retries, lease recovery, failed jobs, local/queued events, UTC interval scheduler and checkpointed sequential workflows | Implemented; CI pending |
-| 5A | Private local storage, named disks, bounded bytes and atomic file replacement | Implemented; CI pending |
+| 4B | SQL/Redis queues, workers, retries, lease recovery, failed jobs, local/queued events, UTC interval scheduler and checkpointed sequential workflows | Implemented; [CI passed](https://github.com/lavertia/laravel-dart-framework/actions/runs/47300620167) on 0.10.0-dev.1 |
+| 5A | Private local storage, named disks, bounded bytes and atomic file replacement | Implemented; [CI passed](https://github.com/lavertia/laravel-dart-framework/actions/runs/47300795387) on 0.11.0-dev.1 |
 | 5B | Mail, notifications, Inertia, WebSockets and codegen | Planned |
 | 6 | Multi-isolate runtime, observability, benchmarks, security audit | Planned |
 
@@ -23,4 +23,8 @@ Phase 2 foundation acceptance: all scoped milestones implemented and verified ag
 
 Phase 3 acceptance: 50 passing framework tests across three SQL drivers, including password reset races, stamp-based invalidation, roles, HTTP session rotation, CSRF and shared rate limits. Email transport is an application-owned delivery adapter; production mail/outbox, MFA/passkeys, idle timeout, broader identity administration and independent security review remain outside this milestone.
 
-Phase 4A acceptance: 54 passing framework tests and native bundle smoke checks including authenticated Redis 8 over trusted TLS, cross-client atomic add, expiration, namespace separation and bounded memory cache. Phase 4B remains open: durable queues, workers, events, scheduler and workflows.
+Phase 4A acceptance: 54 passing framework tests and native bundle smoke checks including authenticated Redis 8 over trusted TLS, cross-client atomic add, expiration, namespace separation and bounded memory cache. Phase 4B is now implemented and verified within the defined queue/orchestration foundation.
+
+Phase 4B acceptance: [72 passing tests](https://github.com/lavertia/laravel-dart-framework/actions/runs/47300620167), SQL queues on PostgreSQL 18/SQLite/MySQL 8.4 and Redis 8 over TLS, lease expiry and fencing, concurrent reservation and scheduling, failed-job retry, checkpoint resumption, native queue smoke. Queue is at-least-once, with cooperative timeout and idempotent handlers; no exact-once, hard cancellation, arbitrary DAG, cron parser/catch-up, or cross-resource transaction outbox. Redis restart/power-loss durability has not been tested.
+
+Phase 5A acceptance: [75 passing framework tests](https://github.com/lavertia/laravel-dart-framework/actions/runs/47300795387), local private storage round trip, traversal/symlink rejection, concurrent atomic replacement and native smoke. Local POSIX semantics only; storage directories must be service-owned. Phase 5B remains open.

@@ -13,3 +13,7 @@ Keys limited to safe ASCII, values to 256 KiB UTF-8, TTL 1 ms–30 days. Redis a
 ## Verification
 
 [Phase 4A CI](https://github.com/lavertia/laravel-dart-framework/actions/runs/47297352911): 54 passing framework tests, authenticated Redis 8 over trusted TLS, atomic cross-client add, TTL expiry, namespace isolation, Unicode JSON, wrong-password rejection, bounded memory LRU and native Redis cache smoke.
+
+## Phase 4B extension
+
+Dedicated SQL/Redis queues, workers and orchestration are implemented; see [queue](queue.md). Keep durable Redis queue configuration separate from evictable cache data. Cache is not the queue itself.
