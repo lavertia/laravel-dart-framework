@@ -1,0 +1,4 @@
+analyzer:
+  exclude:
+    # Native build products and isolated optional-client smoke projects.
+    - build/**

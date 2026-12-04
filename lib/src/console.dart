@@ -3,7 +3,7 @@ import 'dart:io';
 
 import 'application.dart';
 
-const frameworkVersion = '0.14.0-dev.1';
+const frameworkVersion = '0.15.0-dev.1';
 
 typedef ConsoleWriter = void Function(String message);
 typedef CommandHandler = FutureOr<int> Function(CommandContext context);

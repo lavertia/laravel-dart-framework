@@ -1,0 +1,23 @@
+{
+  "version": 1,
+  "client": "CatalogApi",
+  "models": [
+    {"name": "ProductDto", "fields": [
+      {"name": "id", "type": "int"},
+      {"name": "name", "type": "string"},
+      {"name": "sku", "type": "string"}
+    ]},
+    {"name": "CreateProductDto", "fields": [
+      {"name": "name", "type": "string"},
+      {"name": "sku", "type": "string"}
+    ]}
+  ],
+  "endpoints": [
+    {"name": "product", "method": "GET", "path": "/api/products/{id}",
+     "pathParameters": [{"name": "id", "type": "int"}], "response": "ProductDto"},
+    {"name": "createProduct", "method": "POST", "path": "/api/products",
+     "request": "CreateProductDto", "response": "ProductDto"},
+    {"name": "deleteProduct", "method": "DELETE", "path": "/api/products/{id}",
+     "pathParameters": [{"name": "id", "type": "int"}], "response": "void"}
+  ]
+}

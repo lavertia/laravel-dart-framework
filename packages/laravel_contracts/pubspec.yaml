@@ -1,0 +1,9 @@
+name: laravel_contracts
+description: Optional pure-Dart wire contracts for the Laravel Dart starter API.
+version: 0.1.0-dev.1
+publish_to: none
+repository: https://github.com/lavertia/laravel-dart-framework
+environment:
+  sdk: '>=3.10.0 <4.0.0'
+dev_dependencies:
+  test: ^1.25.0

@@ -14,3 +14,4 @@ export 'src/metrics.dart' show MetricsConfig, PrometheusMetrics;
 export 'src/supervisor.dart'
     show ApplicationFactory, SupervisorConfig, ServerSupervisor;
 export 'src/trusted_proxy.dart' show TrustedProxies;
+export 'src/cors.dart' show CorsPolicy;

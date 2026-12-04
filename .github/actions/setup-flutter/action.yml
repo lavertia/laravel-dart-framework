@@ -1,0 +1,19 @@
+name: Pinned optional Flutter SDK
+description: Install the independently pinned Flutter toolchain for optional client jobs.
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      env:
+        CI: 'true'
+        FLUTTER_SUPPRESS_ANALYTICS: 'true'
+      run: |
+        set -euo pipefail
+        flutter_sdk="$RUNNER_TEMP/laravel-flutter-sdk"
+        git clone --depth 1 --filter=blob:none --no-checkout --branch 3.50.0 https://github.com/flutter/flutter.git "$flutter_sdk"
+        git -C "$flutter_sdk" sparse-checkout init --cone
+        git -C "$flutter_sdk" sparse-checkout set bin dev packages
+        git -C "$flutter_sdk" checkout ab2912035e160d9cad6306df307576da6128ebdb
+        test "$(git -C "$flutter_sdk" rev-parse HEAD)" = ab2912035e160d9cad6306df307576da6128ebdb
+        "$flutter_sdk/bin/flutter" --version
+        echo "$flutter_sdk/bin" >> "$GITHUB_PATH"

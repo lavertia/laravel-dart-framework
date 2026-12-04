@@ -1,0 +1,6 @@
+analyzer:
+  # These independently resolved optional packages have their own CI jobs.
+  # In particular, core analysis must work with a standalone Dart SDK.
+  exclude:
+    - packages/**
+    - examples/flutter_catalog/**

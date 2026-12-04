@@ -62,9 +62,14 @@ final class BroadcastHub {
     Request request,
     String channel, {
     required ChannelAuthorization authorize,
+    bool requireOrigin = true,
   }) async {
     _name(channel);
-    if (request.header('origin') != origin.origin ||
+    final suppliedOrigin = request.header('origin');
+    // Native bearer clients have no browser Origin. Only an explicitly
+    // configured route may omit it; supplied origins still have to match.
+    if ((requireOrigin && suppliedOrigin == null) ||
+        (suppliedOrigin != null && suppliedOrigin != origin.origin) ||
         !await Future<bool>.sync(authorize)
             .timeout(const Duration(seconds: 2), onTimeout: () => false)) {
       throw const HttpFailure(403, 'Forbidden.');

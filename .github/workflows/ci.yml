@@ -143,6 +143,8 @@ jobs:
             echo "S3_SECRET_KEY=local_ci_s3_password"
           } >> "$GITHUB_ENV"
       - run: dart pub get --enforce-lockfile
+      - name: Prove optional clients do not enter the backend dependency graph
+        run: dart tool/optional_boundary.dart
       - name: Build and verify standalone laravel launcher
         shell: bash
         run: |

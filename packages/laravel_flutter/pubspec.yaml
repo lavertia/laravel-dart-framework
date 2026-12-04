@@ -1,0 +1,18 @@
+name: laravel_flutter
+description: Optional Flutter session state and native secure token storage for Laravel Dart API clients.
+version: 0.1.0-dev.1
+publish_to: none
+repository: https://github.com/lavertia/laravel-dart-framework
+environment:
+  sdk: '>=3.13.0 <4.0.0'
+  flutter: '>=3.47.0'
+dependencies:
+  flutter:
+    sdk: flutter
+  flutter_bloc: 9.1.2
+  flutter_secure_storage: 11.2.0
+  laravel_client:
+    path: ../laravel_client
+dev_dependencies:
+  flutter_test:
+    sdk: flutter

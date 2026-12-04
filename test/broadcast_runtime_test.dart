@@ -7,6 +7,62 @@ import 'package:test/test.dart';
 
 void main() {
   test(
+    'native origin exemption is explicit and still requires authorization',
+    () async {
+      const origin = 'https://app.example.test';
+      final hub = BroadcastHub(origin);
+      var authorized = true;
+      final app = Application.configure(
+        providers: [BroadcastServiceProvider(hub)],
+        routes: (router) {
+          router.get(
+            '/browser',
+            (request) =>
+                hub.join(request, 'user:1', authorize: () => authorized),
+          );
+          router.get(
+            '/native',
+            (request) => hub.join(
+              request,
+              'user:1',
+              authorize: () => authorized,
+              requireOrigin: false,
+            ),
+          );
+        },
+      );
+      final server = await app.serve(port: 0);
+      addTearDown(app.shutdown);
+      final base = 'ws://127.0.0.1:${server.port}';
+      await expectLater(
+        WebSocket.connect('$base/browser'),
+        throwsA(isA<WebSocketException>()),
+      );
+      await expectLater(
+        WebSocket.connect(
+          '$base/native',
+          headers: {'origin': 'https://hostile.test'},
+        ),
+        throwsA(isA<WebSocketException>()),
+      );
+      final socket = await WebSocket.connect('$base/native');
+      final messages = <Object?>[];
+      final done = Completer<void>();
+      socket.listen(messages.add, onDone: done.complete);
+      expect(await hub.publish('user:1', 'notice', {'id': 1}), 1);
+      authorized = false;
+      expect(await hub.publish('user:1', 'notice', {'id': 2}), 0);
+      await done.future.timeout(const Duration(seconds: 3));
+      expect(messages, hasLength(1));
+      expect(socket.closeCode, 1008);
+      await expectLater(
+        WebSocket.connect('$base/native'),
+        throwsA(isA<WebSocketException>()),
+      );
+    },
+  );
+
+  test(
     'overlapping broadcast closes busy peer with a valid private code',
     () async {
       const origin = 'https://app.example.test';

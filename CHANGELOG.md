@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.15.0-dev.1 — optional Flutter support
+
+- Add independently resolved `laravel_contracts`, `laravel_client`, `laravel_flutter` and `laravel_codegen` packages. The framework dependency graph stays free of Flutter and all optional client packages.
+- Add typed catalog/identity/notification APIs, bounded native Dio and browser Fetch transports, redirect rejection, origin-bound token storage, authentication revision fencing and explicit development loopback options. There is no automatic write retry or refresh-token protocol.
+- Add native receive-only notification streams with a no-redirect authenticated handshake, bounded frames/backlog, idle expiry and disposal. The browser uses the HTTP notification inbox.
+- Add opt-in exact-origin `CorsPolicy` and an explicitly authorized native-origin exemption for `BroadcastHub.join`; the default browser-origin requirement remains enabled.
+- Add Flutter auth/session Cubits, native OS secure storage, memory-only web credentials and an English/Arabic catalog example with paginated CRUD and real-backend integration checks.
+- Extend CLI 0.2.0 with `new`, `install:flutter`, `generate:client` and dry runs. Scaffolding stages a new client directory, embeds versioned source, refuses existing targets and leaves backend files untouched. Bounded explicit JSON contracts generate immutable DTOs and typed client methods.
+- Add separate optional-package, browser and Flutter/macOS CI jobs plus a backend dependency-boundary check. Phase 6 infrastructure and Inertia regression gates continue independently.
+
+Native OS key-store provisioning, physical Android/iOS devices, offline synchronization, push messaging, full OpenAPI generation and a distributed WebSocket broker are outside this release. Verification evidence is recorded in the Phase 7 section of [the roadmap](docs/roadmap.md).
+
 ## 0.14.0-dev.1 — Phase 6 and Inertia
 
 - Add AOT worker supervisor, fail-fast worker lifecycle, bounded graceful drain, loopback Prometheus/readiness/liveness endpoints and native signal regressions.

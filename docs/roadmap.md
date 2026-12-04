@@ -19,6 +19,7 @@
 | 6A | HTTP admission cap, absolute JSON body deadline, request IDs, bounded metrics and local benchmark harness | Implemented; [CI passed](https://github.com/lavertia/laravel-dart-framework/actions/runs/47304890754) on 0.13.0-dev.1 |
 | 5 follow-up | Presigned S3 downloads, multipart streaming, Inertia SSR/advanced application features and distributed WebSocket fan-out | Deferred; presigned URL integration returned 403 |
 | 6B | Multi-isolate supervisor, graceful drain, Prometheus, trusted proxies, comparative benchmarks, contributor security review and deployment | Scoped delivery complete in 0.14.0-dev.1; [Linux verification](https://github.com/lavertia/laravel-dart-framework/actions/runs/47308264804) and [macOS/benchmark verification](https://github.com/lavertia/laravel-dart-framework/actions/runs/47308264798) passed |
+| 7 | Optional Dart contracts/client, Flutter integration/catalog, client generation and CLI installation | Implemented in 0.15.0-dev.1; verification in progress |
 
 Acceptance: documented API, passing unit and integration tests, AOT builds, explicit security threat model, measured performance. Do not claim full parity prematurely.
 
@@ -65,3 +66,13 @@ This completes the planned engineering milestone, not full Laravel or Inertia pa
 - Windows, multi-host deployment behavior, and an independent penetration test remain outside the verified platform/review scope. Known-advisory scans are time-bound and do not prove a dependency is safe.
 
 See [runtime](runtime.md), [Inertia](inertia.md), [security review](security-review.md), and [benchmark methodology](../benchmarks/README.md) for the APIs, operating requirements, and remaining limits.
+
+## Phase 7 — optional Flutter integration
+
+Flutter is an independently installed client. The backend's resolved package graph cannot include Flutter, client, contracts or generator packages; CI checks this using only the standalone Dart SDK. Every optional package has its own analysis and test gate. Inertia remains an independent web option and can coexist with a Flutter app using the same guarded API.
+
+Delivered source includes immutable starter DTOs, a bounded typed HTTP client, origin-bound bearer sessions, native OS token storage, Flutter authentication lifecycle handling, an English/Arabic paginated catalog, deterministic contract-based generation and no-overwrite CLI scaffolding. CORS is off by default and accepts only explicit origins when configured. Native notification streaming is separately enabled in the starter and remains receive-only, authenticated and worker-local. Browser clients use the HTTP inbox.
+
+The verification matrix includes the existing SQL/TLS/native/Phase 6 checks, independently resolved pure Dart packages, real Chromium Fetch behavior, Flutter unit/widget tests, a real-backend browser flow and macOS Intel/Apple Silicon compilation. Results will be linked after the candidate commits complete CI. A compiled macOS app does not prove signed Keychain execution or physical-device compatibility.
+
+This phase does not introduce mandatory Flutter dependencies, mirrored backend models, automatic token refresh, background/offline synchronization, push notification delivery, distributed WebSocket fan-out, arbitrary OpenAPI support, or publication to pub.dev. Android/iOS platform generation is provided; signed device and store-release validation remain application-owned.

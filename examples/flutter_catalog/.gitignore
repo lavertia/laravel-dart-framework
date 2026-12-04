@@ -1,0 +1,13 @@
+.dart_tool/
+.flutter-plugins
+.flutter-plugins-dependencies
+.metadata
+.idea/
+*.iml
+build/
+coverage/
+# The optional installer generates platform files with the selected Flutter SDK.
+android/
+ios/
+macos/
+web/

@@ -1,0 +1,10 @@
+name: laravel_codegen
+description: Optional deterministic Dart DTO and API client generator for explicit Laravel Dart JSON contracts.
+version: 0.1.0-dev.1
+publish_to: none
+environment:
+  sdk: '>=3.10.0 <4.0.0'
+dev_dependencies:
+  laravel_client:
+    path: ../laravel_client
+  test: ^1.25.0
