@@ -19,7 +19,7 @@ mv "$catalog_lock_backup" pubspec.lock
 unset catalog_lock_backup
 dart tool/configure_platforms.dart
 flutter pub get
-dart run build_runner build
+dart tool/generate_translations.dart
 flutter analyze
 flutter test
 ```
@@ -40,6 +40,7 @@ Then run the web app:
 
 ```sh
 flutter run -d chrome \
+  --no-web-resources-cdn \
   --web-hostname=127.0.0.1 \
   --web-port=7357 \
   --dart-define=API_BASE_URL=http://127.0.0.1:8080
@@ -57,7 +58,7 @@ flutter run -d macos \
 For a deployed build use your HTTPS API origin:
 
 ```sh
-flutter build web --release \
+flutter build web --release --no-web-resources-cdn \
   --dart-define=API_BASE_URL=https://api.example.com
 ```
 
@@ -103,7 +104,7 @@ The bridge flag is ignored in release builds. The generated Android main manifes
 
 Widgets receive Cubits or gateway interfaces. They do not own HTTP clients, secure-storage plugins or bearer credentials. Session end removes protected routes, including an open editor. The catalog distinguishes loading, empty, failed and read-only states. A failed list refresh retains the last page; a successful mutation remains successful even if its subsequent refresh fails. Products are ordered by the API's ascending ID, so a newly created row can appear on a later page.
 
-Use the language button to switch between English and Arabic. The Material localizations set RTL direction for Arabic. Forms support Tab navigation and keyboard submission. Smaller viewports use a list; wider ones use a horizontally scrollable table. Error summaries are live regions and actions have tooltips. These are implemented accessibility features, not a claim of a complete assistive-technology audit.
+Use the language button to switch between English and Arabic. The Material localizations set RTL direction for Arabic. Bundled Roboto and Noto Naskh Arabic fonts render both languages without a third-party font request; their original licenses and provenance are in `assets/fonts/NOTICE.md`. Forms support Tab navigation and keyboard submission. Smaller viewports use a list; wider ones use a horizontally scrollable table. Error summaries are live regions and actions have tooltips. These are implemented accessibility features, not a claim of a complete assistive-technology audit.
 
 ## Tests
 
@@ -128,6 +129,7 @@ With ChromeDriver available on port 4444, run from the Flutter app directory:
 
 ```sh
 flutter drive \
+  --no-web-resources-cdn \
   --driver=test_driver/integration_test.dart \
   --target=integration_test/api_flow_test.dart \
   -d web-server \
@@ -150,7 +152,7 @@ flutter test
 Regenerate translations after editing either JSON file:
 
 ```sh
-dart run build_runner build
+dart tool/generate_translations.dart
 ```
 
-Generated output is committed for ordinary consumers. Do not edit it by hand.
+Generated output is committed for ordinary consumers. Do not edit it by hand. The helper temporarily removes only the three known generated translation files before running Slang; this handles a fresh build_runner graph, and restores the previous files if generation fails. The removed `--delete-conflicting-outputs` option is not a substitute on current build_runner versions.

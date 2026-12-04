@@ -25,3 +25,14 @@ dev_dependencies:
   slang_build_runner: ^4.19.0
 flutter:
   uses-material-design: true
+  assets:
+    - assets/fonts/Roboto-LICENSE.txt
+    - assets/fonts/NotoNaskhArabic-LICENSE.txt
+    - assets/fonts/NOTICE.md
+  fonts:
+    - family: Roboto
+      fonts:
+        - asset: assets/fonts/Roboto-Regular.ttf
+    - family: NotoNaskhArabic
+      fonts:
+        - asset: assets/fonts/NotoNaskhArabic-Regular.ttf

@@ -1,6 +1,8 @@
 import 'dart:convert';
 import 'dart:io';
 
+import '../lib/src/flutter_font_policy.dart';
+
 // Build-time only. Installed/AOT CLI execution never reads package source paths.
 Future<void> main(List<String> arguments) async {
   if (arguments.any((arg) => !{'--check', '--codegen-only'}.contains(arg))) {
@@ -23,6 +25,7 @@ Future<void> main(List<String> arguments) async {
   );
   if (arguments.contains('--codegen-only')) return;
   final assets = <String, String>{};
+  final binaryAssets = <String, String>{};
   final example = Directory('${framework.path}/examples/flutter_catalog');
   final platformSource = await File(
     '${example.path}/tool/configure_platforms.dart',
@@ -48,7 +51,9 @@ Future<void> main(List<String> arguments) async {
       'build.yaml',
       'l10n.yaml',
       'README.md',
+      'tool/generate_translations.dart',
     ],
+    binaryAssets: binaryAssets,
   );
   for (final relative in [
     'android/app/src/main/AndroidManifest.xml',
@@ -80,6 +85,7 @@ Future<void> main(List<String> arguments) async {
     'pubspec.yaml',
     'pubspec.lock',
     'lib/main.dart',
+    'tool/generate_translations.dart',
     'packages/laravel_contracts/pubspec.yaml',
     'packages/laravel_client/pubspec.yaml',
     'packages/laravel_flutter/pubspec.yaml',
@@ -108,6 +114,15 @@ Future<void> main(List<String> arguments) async {
       );
     }
   }
+  for (final entry in flutterFontLicenses.entries) {
+    if (!binaryAssets.containsKey(entry.key) ||
+        (assets[entry.value]?.trim().isEmpty ?? true) ||
+        (assets[flutterFontNotice]?.trim().isEmpty ?? true)) {
+      throw StateError(
+        'Required catalog font or original license metadata is missing.',
+      );
+    }
+  }
   final keys = assets.keys.toList()..sort();
   String literal(String value) => jsonEncode(value).replaceAll(r'$', r'\$');
   final output = StringBuffer(
@@ -117,6 +132,10 @@ Future<void> main(List<String> arguments) async {
   );
   for (final key in keys)
     output.writeln('  ${literal(key)}: ${literal(assets[key]!)},');
+  output.writeln('};\nconst embeddedFlutterBinaryAssets = <String, String>{');
+  final binaryKeys = binaryAssets.keys.toList()..sort();
+  for (final key in binaryKeys)
+    output.writeln('  ${literal(key)}: ${literal(binaryAssets[key]!)},');
   output.writeln('};\n// dart format on');
   await _save(
     File('${package.path}/lib/src/embedded_flutter.dart'),
@@ -124,7 +143,7 @@ Future<void> main(List<String> arguments) async {
     check,
   );
   stdout.writeln(
-    '${check ? 'Verified' : 'Embedded'} ${assets.length} Flutter template/package source files.',
+    '${check ? 'Verified' : 'Embedded'} ${assets.length} Flutter text files and ${binaryAssets.length} approved font assets.',
   );
 }
 
@@ -133,8 +152,9 @@ Future<void> _include(
   String prefix,
   Map<String, String> assets,
   List<String> subdirectories,
-  List<String> topFiles,
-) async {
+  List<String> topFiles, {
+  Map<String, String>? binaryAssets,
+}) async {
   if (!await root.exists())
     throw StateError('Template source directory is missing.');
   for (final name in topFiles) {
@@ -160,6 +180,28 @@ Future<void> _include(
           .substring(root.path.length + 1)
           .replaceAll(Platform.pathSeparator, '/');
       if (relative.contains('/.') || relative.endsWith('.lock')) continue;
+      final key = prefix + relative;
+      if (flutterFontLicenses.containsKey(key)) {
+        if (binaryAssets == null)
+          throw StateError('Binary font is outside the catalog template.');
+        final bytes = <int>[];
+        await for (final chunk in File(
+          entry.path,
+        ).openRead(0, maxFlutterFontBytes + 1)) {
+          bytes.addAll(chunk);
+          if (bytes.length > maxFlutterFontBytes)
+            throw StateError('Catalog font exceeds 1 MiB.');
+        }
+        final encoded = base64Encode(bytes);
+        decodeEmbeddedFlutterFont(key, encoded);
+        binaryAssets[key] = encoded;
+        continue;
+      }
+      if (RegExp(r'\.(?:ttf|otf)$', caseSensitive: false).hasMatch(relative)) {
+        throw StateError(
+          'Unapproved binary font path. Review the explicit font policy.',
+        );
+      }
       if (await File(entry.path).length() > 1048576)
         throw StateError('Template source file exceeds 1 MiB.');
       assets[prefix + relative] = await File(entry.path).readAsString();

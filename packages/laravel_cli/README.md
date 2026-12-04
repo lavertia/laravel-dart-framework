@@ -113,6 +113,17 @@ checkout nor runtime template downloads. These are a reviewed snapshot; updating
 the CLI does not alter existing generated clients. Flutter/pub package downloads
 are requested explicitly by `flutter pub get --enforce-lockfile`, after scaffolding.
 
+The template contains only two approved binary font assets: the reviewed
+Roboto and Noto Naskh Arabic TrueType files used by the example. They are bounded
+to 1 MiB each, embedded as base64, and decoded as bytes inside private staging.
+Original license text and provenance accompany them. Other binary font paths are
+not accepted. This supplies the sample Latin/Arabic glyphs locally; it does not
+provide offline API behavior or universal Unicode coverage.
+
+Regenerate translations after editing the app's JSON files with
+`dart tool/generate_translations.dart`; the template helper preserves the prior
+generated files if generation fails.
+
 For CI, the official Flutter flags `CI=true FLUTTER_SUPPRESS_ANALYTICS=true`
 prevent interactive telemetry behavior and disable analytics; for example:
 

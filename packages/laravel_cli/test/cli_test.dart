@@ -89,6 +89,7 @@ const assets = {
   'lib/main.dart': "import 'package:laravel_flutter_catalog/app.dart';\n",
   'lib/app.dart': 'class App {}\n',
   'tool/configure_platforms.dart': '// Fixture platform configuration.\n',
+  'tool/generate_translations.dart': '// Fixture translation helper.\n',
   'packages/laravel_client/pubspec.yaml': 'name: laravel_client\n',
   'packages/laravel_contracts/pubspec.yaml': 'name: laravel_contracts\n',
   'packages/laravel_flutter/pubspec.yaml': 'name: laravel_flutter\n',
@@ -130,6 +131,7 @@ void main() {
       write: output.add,
       error: output.add,
       flutterAssets: assets,
+      flutterBinaryAssets: const {},
     );
   });
   tearDown(() async => temporary.delete(recursive: true));
@@ -241,6 +243,64 @@ void main() {
         );
       }
       expect(processes.calls, isEmpty);
+    },
+  );
+
+  test(
+    'preserves approved font bytes and rejects unsafe binary templates',
+    () async {
+      const path = 'assets/fonts/Roboto-Regular.ttf';
+      const license = 'assets/fonts/Roboto-LICENSE.txt';
+      final font = [0, 1, 0, 0, 255, 0, 128, 127, 13, 10, 0, 254, 42];
+      final textAssets = {
+        ...assets,
+        license: 'Original font license fixture.\n',
+        'assets/fonts/NOTICE.md': 'Original font provenance fixture.\n',
+      };
+      LaravelCli withBinary(
+        Map<String, String> binary, {
+        Map<String, String>? text,
+      }) => LaravelCli(
+        processes: processes,
+        write: output.add,
+        error: output.add,
+        flutterAssets: text ?? textAssets,
+        flutterBinaryAssets: binary,
+      );
+      final bundled = withBinary({path: base64Encode(font)});
+      expect(await bundled.run(['install:flutter'], workingDirectory: root), 0);
+      final file = File('${root.path}/flutter_app/$path');
+      expect(await file.readAsBytes(), font);
+      expect(
+        await File('${root.path}/flutter_app/$license').readAsString(),
+        textAssets[license],
+      );
+      expect(await bundled.run(['install:flutter'], workingDirectory: root), 2);
+      expect(await file.readAsBytes(), font);
+
+      final calls = processes.calls.length;
+      for (final invalid in [
+        withBinary({'assets/fonts/Unreviewed.ttf': base64Encode(font)}),
+        withBinary({path: 'invalid base64'}),
+        withBinary({path: base64Encode(List<int>.filled(1048577, 0))}),
+        withBinary({path: base64Encode(font)}, text: assets),
+        withBinary(
+          {path: base64Encode(font)},
+          text: {...textAssets, path: 'text collision'},
+        ),
+      ]) {
+        expect(
+          await invalid.run([
+            'install:flutter',
+            '--directory',
+            'invalid_font',
+            '--dry-run',
+          ], workingDirectory: root),
+          2,
+        );
+      }
+      expect(processes.calls.length, calls);
+      expect(await Directory('${root.path}/invalid_font').exists(), isFalse);
     },
   );
 

@@ -77,12 +77,12 @@ jobs:
           flutter create --no-pub --platforms=web --project-name=laravel_flutter_catalog .
           cp "$RUNNER_TEMP/flutter-catalog.lock" pubspec.lock
           flutter pub get --enforce-lockfile
-          dart run build_runner build
+          dart tool/generate_translations.dart
           git diff --exit-code -- lib/core/i18n/generated
           dart format --output=none --set-exit-if-changed lib test integration_test test_driver tool
           flutter analyze
           flutter test --no-pub
-          flutter build web --release --dart-define=API_BASE_URL=https://api.example.test
+          flutter build web --release --no-web-resources-cdn --dart-define=API_BASE_URL=https://api.example.test
           dart ../../bin/dependency_audit.dart --output=build/security/pub-advisories.json
       - uses: actions/upload-artifact@v4
         if: always()
@@ -115,3 +115,11 @@ jobs:
         run: |
           flutter pub get --enforce-lockfile
           flutter test --no-pub
+      - name: Verify the native Mac launcher independently of Flutter at runtime
+        working-directory: packages/laravel_cli
+        run: |
+          dart pub get --enforce-lockfile
+          dart analyze
+          dart test
+          dart build cli --target=bin/laravel.dart --output=build/laravel
+          dart tool/native_smoke.dart build/laravel/bundle/bin/laravel

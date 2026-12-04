@@ -4,6 +4,7 @@ import 'dart:io';
 
 import 'codegen_snapshot.dart';
 import 'embedded_flutter.dart';
+import 'flutter_font_policy.dart';
 import 'platform_configuration_snapshot.dart' show configureFlutterPlatforms;
 
 const cliVersion = '0.2.0';
@@ -79,14 +80,19 @@ final class LaravelCli {
     CliWriter? write,
     CliWriter? error,
     Map<String, String>? flutterAssets,
+    Map<String, String>? flutterBinaryAssets,
   }) : processes = processes ?? const SystemCliProcessRunner(),
        write = write ?? stdout.writeln,
        error = error ?? stderr.writeln,
-       flutterAssets = Map.unmodifiable(flutterAssets ?? embeddedFlutterAssets);
+       flutterAssets = Map.unmodifiable(flutterAssets ?? embeddedFlutterAssets),
+       flutterBinaryAssets = Map.unmodifiable(
+         flutterBinaryAssets ?? embeddedFlutterBinaryAssets,
+       );
 
   final CliProcessRunner processes;
   final CliWriter write, error;
   final Map<String, String> flutterAssets;
+  final Map<String, String> flutterBinaryAssets;
 
   Future<int> run(List<String> arguments, {Directory? workingDirectory}) async {
     try {
@@ -355,6 +361,7 @@ final class LaravelCli {
         !flutterAssets.containsKey('pubspec.lock') ||
         !flutterAssets.containsKey('lib/main.dart') ||
         !flutterAssets.containsKey('tool/configure_platforms.dart') ||
+        !flutterAssets.containsKey('tool/generate_translations.dart') ||
         !flutterAssets.containsKey('packages/laravel_client/pubspec.yaml') ||
         !flutterAssets.containsKey('packages/laravel_contracts/pubspec.yaml') ||
         !flutterAssets.containsKey('packages/laravel_flutter/pubspec.yaml')) {
@@ -362,18 +369,46 @@ final class LaravelCli {
         'This CLI build has no complete Flutter template. Install a verified CLI release.',
       );
     }
-    if (flutterAssets.length > 512)
+    if (flutterAssets.length + flutterBinaryAssets.length > 512)
       throw const CliUsageException('Flutter template exceeds its file bound.');
     var total = 0;
     for (final entry in flutterAssets.entries) {
       _relative(entry.key);
       if (entry.key.startsWith('.') ||
           entry.key.contains('/.') ||
-          entry.key == '.env')
+          entry.key == '.env' ||
+          flutterFontLicenses.containsKey(entry.key))
         throw const CliUsageException('Unsafe Flutter template file.');
       total += utf8.encode(entry.value).length;
       if (total > 8388608)
         throw const CliUsageException('Flutter template exceeds 8 MiB.');
+    }
+    for (final entry in flutterBinaryAssets.entries) {
+      final license = flutterFontLicenses[entry.key];
+      if (license == null ||
+          (flutterAssets[license]?.trim().isEmpty ?? true) ||
+          (flutterAssets[flutterFontNotice]?.trim().isEmpty ?? true)) {
+        throw const CliUsageException(
+          'Embedded font or its license metadata is missing or unsupported.',
+        );
+      }
+      try {
+        total += decodeEmbeddedFlutterFont(entry.key, entry.value).length;
+      } on FormatException {
+        throw const CliUsageException(
+          'Embedded font data is invalid or exceeds its supported size.',
+        );
+      }
+      if (total > 8388608)
+        throw const CliUsageException('Flutter template exceeds 8 MiB.');
+    }
+    for (final path in flutterFontLicenses.keys) {
+      if (flutterAssets['pubspec.yaml']!.contains(path) &&
+          !flutterBinaryAssets.containsKey(path)) {
+        throw const CliUsageException(
+          'Flutter template is missing a declared font asset.',
+        );
+      }
     }
   }
 
@@ -477,6 +512,13 @@ final class LaravelCli {
                 'package:$packageName/',
               );
         await file.writeAsString(content, flush: true);
+      }
+      for (final entry in flutterBinaryAssets.entries) {
+        final file = await _safeAssetFile(stage, entry.key);
+        await file.writeAsBytes(
+          decodeEmbeddedFlutterFont(entry.key, entry.value),
+          flush: true,
+        );
       }
       await configureFlutterPlatforms(stage);
       await _validateSnapshot(stage);

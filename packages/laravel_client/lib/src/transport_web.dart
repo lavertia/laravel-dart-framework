@@ -68,7 +68,11 @@ final class _FetchTransport implements ApiTransport {
           <String, Object?>{
                 'method': request.method,
                 'headers': request.headers,
-                if (request.body != null) 'body': request.body!.toJS,
+                // DDC represents an unmodifiable Uint8List as a Dart wrapper,
+                // which cannot be cast to JSUint8Array. Keep the public request
+                // immutable and give Fetch its own bounded native byte array.
+                if (request.body != null)
+                  'body': Uint8List.fromList(request.body!).toJS,
                 'redirect': 'error',
                 'credentials': 'omit',
                 'mode': 'cors',

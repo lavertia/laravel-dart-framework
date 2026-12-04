@@ -63,6 +63,8 @@ final class _CatalogAppState extends State<CatalogApp> {
                   localizationsDelegates: GlobalMaterialLocalizations.delegates,
                   theme: ThemeData(
                     useMaterial3: true,
+                    fontFamily: 'Roboto',
+                    fontFamilyFallback: const ['NotoNaskhArabic'],
                     colorScheme: ColorScheme.fromSeed(
                       seedColor: const Color(0xffa73b32),
                     ),

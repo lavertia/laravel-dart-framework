@@ -10,11 +10,18 @@ import 'package:laravel_flutter_catalog/features/catalog/application/catalog_cub
 
 Future<void> waitFor(WidgetTester tester, Finder finder) async {
   final deadline = DateTime.now().add(const Duration(seconds: 25));
-  while (finder.evaluate().isEmpty && DateTime.now().isBefore(deadline)) {
+  while (DateTime.now().isBefore(deadline)) {
     await tester.pump(const Duration(milliseconds: 100));
+    if (finder.evaluate().isEmpty) continue;
+    final route = ModalRoute.of(finder.evaluate().first);
+    final status = route?.animation?.status;
+    if (status == AnimationStatus.forward || status == AnimationStatus.reverse)
+      continue;
+    expect(finder, findsWidgets);
+    return;
   }
   expect(finder, findsWidgets);
-  await tester.pumpAndSettle(const Duration(milliseconds: 100));
+  fail('The target route did not become ready before the deadline.');
 }
 
 Future<void> signIn(WidgetTester tester, String email, String password) async {
@@ -22,6 +29,31 @@ Future<void> signIn(WidgetTester tester, String email, String password) async {
   await tester.enterText(find.byKey(const Key('email-field')), email);
   await tester.enterText(find.byKey(const Key('password-field')), password);
   await tester.ensureVisible(find.byKey(const Key('sign-in-button')));
+  await tester.pump(const Duration(milliseconds: 100));
+  expect(
+    tester
+            .widget<TextFormField>(find.byKey(const Key('email-field')))
+            .controller!
+            .text ==
+        email,
+    isTrue,
+    reason: 'The email field must receive the fixture input.',
+  );
+  expect(
+    tester
+            .widget<TextFormField>(find.byKey(const Key('password-field')))
+            .controller!
+            .text ==
+        password,
+    isTrue,
+    reason: 'The password field must receive input without logging its value.',
+  );
+  expect(
+    tester
+        .widget<FilledButton>(find.byKey(const Key('sign-in-button')))
+        .onPressed,
+    isNotNull,
+  );
   await tester.tap(find.byKey(const Key('sign-in-button')));
 }
 
@@ -111,6 +143,9 @@ void main() {
           throwsA(isA<ApiConflictException>()),
         );
 
+        debugPrint(
+          'Integration stage: server validation and fixture preparation completed.',
+        );
         LocaleSettings.setLocaleSync(AppLocale.en);
         await tester.pumpWidget(
           CatalogApp(dependencies: dependencies, disposeDependencies: false),
@@ -124,6 +159,7 @@ void main() {
         await waitFor(tester, find.byKey(const Key('next-page-button')));
         await tester.tap(find.byKey(const Key('next-page-button')));
         await waitFor(tester, find.textContaining('Page 2 of'));
+        debugPrint('Integration stage: admin login and pagination verified.');
 
         await tester.tap(find.byKey(const Key('new-product-button')));
         await waitFor(tester, find.byKey(const Key('product-name-field')));
@@ -137,6 +173,7 @@ void main() {
         );
         await tester.tap(find.byKey(const Key('save-product-button')));
         await waitFor(tester, find.text('Integration created'));
+        debugPrint('Integration stage: product creation verified.');
         final page = await seed.products.list(perPage: 100);
         final created = page.items.singleWhere(
           (item) => item.sku == 'UI-$nonce',
@@ -168,6 +205,7 @@ void main() {
         );
         await tester.tap(find.byKey(const Key('save-product-button')));
         await waitFor(tester, find.text('Integration renamed'));
+        debugPrint('Integration stage: product rename verified.');
         final renamed = await seed.products.find(created.id);
         expect(renamed.sku, 'UI-$nonce');
         expect(renamed.name, 'Integration renamed');
@@ -184,6 +222,7 @@ void main() {
           throwsA(isA<ApiNotFoundException>()),
         );
         ids.remove(created.id);
+        debugPrint('Integration stage: product deletion verified.');
 
         await tester.tap(find.byKey(const Key('sign-out-button')));
         await waitFor(tester, find.byKey(const Key('sign-in-button')));
@@ -203,6 +242,9 @@ void main() {
           throwsA(isA<ApiForbiddenException>()),
         );
         expect(appClient.auth.session?.user.role, 'member');
+        debugPrint(
+          'Integration stage: member read-only access and forbidden write verified.',
+        );
         await tester.tap(find.byKey(const Key('sign-out-button')));
         await waitFor(tester, find.byKey(const Key('sign-in-button')));
         expect(tester.takeException(), isNull);
