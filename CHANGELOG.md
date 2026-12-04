@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.11.0-dev.1
+
+- Start Phase 5A with a named StorageDisk contract, private local files, bounded object keys/bytes, traversal and symlink rejection, atomic POSIX replacement and provider binding.
+- Add filesystem tests and native storage smoke; CI pending. No public URL, cloud disk, streaming upload, mail or notification transport yet.
+
 ## 0.10.0-dev.1
 
 - Add SQL and Redis job queues, atomic reservation and lease fencing, delayed jobs, retries/backoff, failed inspection/retry/prune, registered AOT-safe handlers and worker CLI.

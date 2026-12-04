@@ -13,7 +13,8 @@
 | 3B | SQL identity provider, role permissions, registration/login, password change/reset, email verification, session cookies, CSRF, shared SQL rate limits | Implemented; [CI passed](https://github.com/lavertia/laravel-dart-framework/actions/runs/47297076143) on 0.8.0-dev.1 |
 | 4A | Cache contract, memory LRU, Redis TLS client, atomic add, JSON cache repository and lifecycle | Implemented; [CI passed](https://github.com/lavertia/laravel-dart-framework/actions/runs/47297352911) on 0.9.0-dev.1 |
 | 4B | SQL/Redis queues, workers, retries, lease recovery, failed jobs, local/queued events, UTC interval scheduler and checkpointed sequential workflows | Implemented; CI pending |
-| 5 | Storage, mail, notifications, Inertia, WebSockets, codegen | Planned |
+| 5A | Private local storage, named disks, bounded bytes and atomic file replacement | Implemented; CI pending |
+| 5B | Mail, notifications, Inertia, WebSockets and codegen | Planned |
 | 6 | Multi-isolate runtime, observability, benchmarks, security audit | Planned |
 
 Acceptance: documented API, passing unit and integration tests, AOT builds, explicit security threat model, measured performance. Do not claim full parity prematurely.

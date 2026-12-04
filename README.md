@@ -2,7 +2,7 @@
 
 Independent, unofficial Laravel-inspired backend framework in Dart, maintained under Lavertia. Not affiliated with Laravel or Dart on Dox.
 
-Version 0.10.0-dev.1 — experimental, not production ready.
+Version 0.11.0-dev.1 — experimental, not production ready.
 
 Includes HTTP server, routing, route groups, middleware, bounded JSON input, validation, typed DI, configuration, service providers, CLI and integration test helpers. Phase 2A adds PostgreSQL, parameterized query building, transactions, migrations, and a typed data mapper. See [database docs](docs/database.md). Requires Dart 3.10 or newer.
 
@@ -33,3 +33,5 @@ Phase 3B: [identity, sessions and rate limiting](docs/identity.md).
 Phase 4A: [cache and Redis](docs/cache.md).
 
 Phase 4B: [queues, events, scheduler and workflows](docs/queue.md).
+
+Phase 5A: [private local storage](docs/storage.md).

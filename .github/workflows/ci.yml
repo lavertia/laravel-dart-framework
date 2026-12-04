@@ -114,6 +114,8 @@ jobs:
       - run: ./build/cache/bundle/bin/cache_smoke
       - run: dart build cli --target=bin/queue_smoke.dart --output=build/queue
       - run: ./build/queue/bundle/bin/queue_smoke
+      - run: dart build cli --target=bin/storage_smoke.dart --output=build/storage
+      - run: ./build/storage/bundle/bin/storage_smoke
       - name: Remove Redis container
         if: always()
         run: docker rm -f lavertia-redis-ci || true
