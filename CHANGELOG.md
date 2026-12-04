@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.4.0-dev.1
+
+- Typed model definitions and explicit-session repositories; mass assignment rejection, equality scopes, timestamps and soft delete/restore/force-delete.
+- Bound whereIn queries and batched HasOne, HasMany, BelongsTo and BelongsToMany eager loading.
+- Foreign keys and composite unique constraints for PostgreSQL schema builder.
+- Unit and real PostgreSQL integration tests; CI pending. Existing ModelQuery API retained.
+- MySQL/SQLite, model events, nested eager loading and generators deferred.
+
 ## 0.3.0-dev.1
 
 - Phase 2A: PostgreSQL driver/pool, named database manager, explicit transactions, immutable parameterized queries, basic schema, transactional migrations, pagination and typed data mapper.

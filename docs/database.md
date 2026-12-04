@@ -13,3 +13,7 @@ Schema helpers cover basic columns and indexes. Migrator runs the full batch tra
 ModelQuery maps rows to explicitly typed objects. It is not yet an Active Record ORM. Relations, eager loading, soft deletes, casts, scopes and code generators remain planned.
 
 Verification: unit tests plus PostgreSQL service integration, including SQL binding, rollback and migrations. No production-readiness claim or benchmark results.
+
+## Phase 2B extension
+
+The original ModelQuery is retained. New typed models, explicit repositories and batched relations are described in [ORM](orm.md). The legacy limitations above describe Phase 2A.

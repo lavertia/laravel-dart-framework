@@ -1,10 +1,18 @@
 import 'connection.dart';
 import 'query.dart';
 
+enum ReferentialAction {
+  restrict('RESTRICT'), cascade('CASCADE'), setNull('SET NULL'),
+  noAction('NO ACTION');
+  const ReferentialAction(this.sql);
+  final String sql;
+}
+
 /// Minimal, PostgreSQL-specific DDL helpers. No arbitrary type/default strings.
 final class Blueprint {
   final List<String> _columns = [];
   final Set<String> _names = {};
+  final List<String> _constraints = [];
 
   void _column(String name, String type, {bool nullable = false, bool unique = false}) {
     final identifier = quoteIdentifier(name);
@@ -18,6 +26,33 @@ final class Blueprint {
       _column(name, 'TEXT', nullable: nullable, unique: unique);
   void integer(String name, {bool nullable = false}) =>
       _column(name, 'INTEGER', nullable: nullable);
+  void bigInteger(String name, {bool nullable = false}) =>
+      _column(name, 'BIGINT', nullable: nullable);
+
+  void foreignId(String name, {
+    required String referencesTable,
+    String referencesColumn = 'id',
+    bool nullable = false,
+    ReferentialAction onDelete = ReferentialAction.restrict,
+  }) {
+    final target = quoteIdentifier(referencesTable);
+    final targetColumn = quoteIdentifier(referencesColumn);
+    if (onDelete == ReferentialAction.setNull && !nullable) {
+      throw ArgumentError('SET NULL requires a nullable foreign key.');
+    }
+    bigInteger(name, nullable: nullable);
+    _constraints.add('FOREIGN KEY (' + quoteIdentifier(name) + ') REFERENCES ' +
+        target + ' (' + targetColumn + ') ON DELETE ' + onDelete.sql);
+  }
+
+  void unique(List<String> columns) {
+    if (columns.isEmpty || columns.toSet().length != columns.length ||
+        columns.any((column) => !_names.contains(column))) {
+      throw ArgumentError('Unique constraint requires distinct declared columns.');
+    }
+    _constraints.add('UNIQUE (' + columns.map(quoteIdentifier).join(', ') + ')');
+  }
+
   void boolean(String name, {bool nullable = false}) =>
       _column(name, 'BOOLEAN', nullable: nullable);
   void timestamp(String name, {bool nullable = false}) =>
@@ -37,7 +72,7 @@ final class Schema {
     define(blueprint);
     if (blueprint._columns.isEmpty) throw ArgumentError('Empty schema.');
     await session.execute('CREATE TABLE ' + quoteIdentifier(table) +
-        ' (' + blueprint._columns.join(', ') + ')');
+        ' (' + [...blueprint._columns, ...blueprint._constraints].join(', ') + ')');
   }
 
   Future<void> drop(String table) async {
