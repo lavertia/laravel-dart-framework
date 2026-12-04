@@ -16,7 +16,7 @@ See the [starter](https://github.com/lavertia/laravel-dart), [foundation](docs/f
     dart build cli --target=bin/server.dart --output=build/server
     ./build/server/bundle/bin/server about
 
-No benchmark results or production readiness claims yet.
+A first CI benchmark smoke is documented in [runtime](docs/runtime.md); no comparative performance or production readiness claims.
 
 Phase 2B ORM foundation: [typed models, scoped repositories and eager relations](docs/orm.md).
 

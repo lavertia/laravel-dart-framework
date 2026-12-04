@@ -7,3 +7,7 @@ Generated request IDs are random 128-bit values, returned in X-Request-ID and Re
     dart run tool/benchmark.dart http://127.0.0.1:8080/up 10000 32
 
 Loopback-only fixed-request GET harness, 50 warm-up requests, keep-alive, bounded concurrency, throughput/error count/p50/p95/p99 microseconds; reports load-generator RSS (not server RSS). CI smoke validates harness execution, not competitive performance. Use independent dedicated hardware, identical versions/settings, repeat runs, native AOT server builds and a separate load generator. Capture server RSS/CPU and error rates; compare equivalent routes, validated inputs and indexed SQL/transactions. No Rust/Go/PHP parity claims. Phase 6B remains: multi-isolate lifecycle and draining, production observability exporter, dependency/security audit and reproducible comparative benchmarks.
+
+## Recorded CI smoke (not a comparative benchmark)
+
+[Run 47304890754](https://github.com/lavertia/laravel-dart-framework/actions/runs/47304890754), 2026-12-04: Dart 3.14.2, Linux runner, 4 logical processors, AOT example server, Dart loopback load generator, 50 warm-up requests, then 500 measured GET /up requests at concurrency 8. Elapsed 0.162156 s, 3083.45 requests/s, p50 2.503 ms, p95 4.186 ms, p99 6.534 ms, zero errors. The load generator RSS was 207859712 bytes; this is not server memory. This brief shared-runner measurement verifies the harness only; it does not establish peak sustained capacity, production sizing, or language comparisons.

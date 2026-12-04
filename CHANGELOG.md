@@ -2,16 +2,16 @@
 
 ## 0.13.0-dev.1
 
-- Phase 6A: bounded HTTP admission, absolute JSON read deadline, generated request IDs, sanitized optional request events, per-isolate metrics and loopback benchmark harness. CI pending.
+- Phase 6A: bounded HTTP admission, absolute JSON read deadline, generated request IDs, sanitized optional request events, per-isolate metrics and loopback benchmark harness. [CI passed](https://github.com/lavertia/laravel-dart-framework/actions/runs/47304890754): 87 tests and native bundle/500-request loopback benchmark smoke, zero request errors.
 - Dart >=3.13 for explicit WebSocket frame-size limits; standalone CLI stays >=3.10.
 
 ## 0.12.0-dev.1
 
-- Add opt-in SMTP mail and identity delivery, database and mail notification channels, S3 path-style private object CRUD with AWS SigV4, core Inertia v3 page response protocol, bounded local authorized WebSocket broadcast, and controller/middleware/job/listener/provider generators. Presigned browser downloads deferred after HTTP 403 in integration.
+- Add opt-in SMTP mail and identity delivery, database and mail notification channels, S3 path-style private object CRUD with AWS SigV4, core Inertia v3 page response protocol, bounded local authorized WebSocket broadcast, and controller/middleware/job/listener/provider generators. Presigned browser downloads deferred after HTTP 403 in integration. [Combined Phase 5B and 6A CI passed](https://github.com/lavertia/laravel-dart-framework/actions/runs/47304890754) for the supported scope.
 
 ## Unreleased CLI
 
-- Add dependency-free laravel_dart_cli package, executable laravel and nearest project marker resolution. Forward exact arguments to the project's Artisan entrypoint without a shell. CI pending.
+- Add dependency-free laravel_dart_cli package, executable laravel and nearest project marker resolution. Forward exact arguments to the project's Artisan entrypoint without a shell. [Git installation and local project commands verified](https://github.com/lavertia/laravel-dart/actions/runs/47304701574).
 
 ## 0.11.0-dev.1
 
