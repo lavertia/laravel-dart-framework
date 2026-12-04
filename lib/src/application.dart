@@ -168,6 +168,9 @@ final class Application {
         'message': error.message,
         if (error.details != null) 'errors': error.details,
       }, status: error.status);
+      for (final entry in error.headers.entries) {
+        response = response.withHeader(entry.key, entry.value);
+      }
     } catch (_) {
       stderr.writeln('Unhandled request error');
       response =
@@ -177,7 +180,7 @@ final class Application {
       raw.response.statusCode = response.status;
       response.headers.forEach((name, value) => raw.response.headers.set(name, value));
       raw.response.headers.set('x-content-type-options', 'nosniff');
-      if (response.status == 401 || response.status == 403) {
+      if (response.status >= 400) {
         raw.response.headers.set('cache-control', 'no-store');
       }
       if (response.status == 413) raw.response.persistentConnection = false;

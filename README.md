@@ -2,7 +2,7 @@
 
 Independent, unofficial Laravel-inspired backend framework in Dart, maintained under Lavertia. Not affiliated with Laravel or Dart on Dox.
 
-Version 0.7.0-dev.1 — experimental, not production ready.
+Version 0.8.0-dev.1 — experimental, not production ready.
 
 Includes HTTP server, routing, route groups, middleware, bounded JSON input, validation, typed DI, configuration, service providers, CLI and integration test helpers. Phase 2A adds PostgreSQL, parameterized query building, transactions, migrations, and a typed data mapper. See [database docs](docs/database.md). Requires Dart 3.10 or newer.
 
@@ -27,3 +27,5 @@ Phase 2C.2: [MySQL driver and nontransactional migration strategy](docs/mysql.md
 Phase 2C.3: [advanced ORM and generators](docs/advanced-orm.md).
 
 Phase 3A: [authentication and authorization foundation](docs/auth.md).
+
+Phase 3B: [identity, sessions and rate limiting](docs/identity.md).

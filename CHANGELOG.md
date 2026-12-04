@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.8.0-dev.1
+
+- Add SQL identity provider, role permissions, registration/login, password change/reset and single-use email verification proofs, security-stamp revocation, separate session cookies, Origin/CSRF checks and atomic shared SQL rate limits.
+- Optional trusted delivery adapter; no public issuance of recovery credentials or role assignment. CI pending.
+
 ## 0.7.0-dev.1
 
 - Phase 3A: Argon2id password hashing in bounded isolates; persistent SHA-256-digested opaque tokens with expiration/revocation, subject validation, request-local bearer guard and typed policies.

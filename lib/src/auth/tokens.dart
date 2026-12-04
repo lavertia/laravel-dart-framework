@@ -10,6 +10,8 @@ import '../database/schema.dart';
 import '../database/migrations.dart';
 import 'password.dart';
 
+enum CredentialKind { bearer, session }
+
 final class AuthPrincipal {
   AuthPrincipal(this.subject, Iterable<String> abilities)
       : abilities = Set.unmodifiable(abilities);
@@ -64,9 +66,10 @@ final class CreateAuthTokens extends Migration {
 }
 
 final class SqlTokenStore implements TokenStore {
-  const SqlTokenStore(this.session);
+  const SqlTokenStore(this.session, {this.kind = CredentialKind.bearer});
+  final CredentialKind kind;
   final DatabaseSession session;
-  QueryBuilder get _tokens => QueryBuilder(session, 'auth_tokens');
+  QueryBuilder get _tokens => QueryBuilder(session, kind == CredentialKind.bearer ? 'auth_tokens' : 'auth_sessions');
 
   @override
   Future<void> put(TokenGrant grant) async {
@@ -120,11 +123,13 @@ final class IssuedToken {
 typedef SubjectValidator = FutureOr<bool> Function(String subject);
 
 final class TokenService {
-  TokenService(this.store, {DateTime Function()? clock}) : _clock = clock ?? DateTime.now;
+  TokenService(this.store, {this.kind = CredentialKind.bearer, DateTime Function()? clock}) : _clock = clock ?? DateTime.now;
   final TokenStore store;
+  final CredentialKind kind;
   final DateTime Function() _clock;
 
-  static final _tokenPattern = RegExp(r'^ld_[A-Za-z0-9_-]{43}$');
+  String get _prefix => kind == CredentialKind.bearer ? 'ld_' : 'ls_';
+  RegExp get _tokenPattern => RegExp('^' + _prefix + r'[A-Za-z0-9_-]{43}$');
   static final _subjectPattern = RegExp(r'^[A-Za-z0-9:_-]{1,191}$');
   static final _abilityPattern = RegExp(r'^[a-z][a-z0-9:._-]{0,63}$');
 
@@ -139,7 +144,7 @@ final class TokenService {
     if (ttl < const Duration(seconds: 1) || ttl > const Duration(days: 90)) {
       throw ArgumentError('Token lifetime must be between one second and 90 days.');
     }
-    final raw = 'ld_' + base64Url.encode(secureBytes(32)).replaceAll('=', '');
+    final raw = _prefix + base64Url.encode(secureBytes(32)).replaceAll('=', '');
     final now = _clock().toUtc();
     final expires = now.add(ttl);
     await store.put(TokenGrant(digest: await _digest(raw), subject: subject,
@@ -176,3 +181,28 @@ Future<String> _digest(String token) async {
   final hash = await Sha256().hash(utf8.encode(token));
   return hash.bytes.map((b) => b.toRadixString(16).padLeft(2, '0')).join();
 }
+
+final class CreateAuthSessions extends Migration {
+  const CreateAuthSessions();
+  @override
+  String get name => '0005_create_auth_sessions';
+
+  @override
+  Future<void> up(DatabaseSession tx) async {
+    await Schema(tx).create('auth_sessions', (t) {
+      t.id();
+      t.string('digest', length: 64, unique: true);
+      t.string('subject', length: 191);
+      t.text('abilities');
+      t.bigInteger('created_at_ms');
+      t.bigInteger('expires_at_ms');
+      t.bigInteger('revoked_at_ms', nullable: true);
+    });
+    await Schema(tx).index('auth_sessions_subject_idx', 'auth_sessions', ['subject']);
+    await Schema(tx).index('auth_sessions_expiry_idx', 'auth_sessions', ['expires_at_ms']);
+  }
+
+  @override
+  Future<void> down(DatabaseSession tx) => Schema(tx).drop('auth_sessions');
+}
+

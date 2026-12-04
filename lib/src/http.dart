@@ -3,11 +3,12 @@ import 'dart:io';
 import 'dart:typed_data';
 
 class HttpFailure implements Exception {
-  const HttpFailure(this.status, this.message, {this.details});
+  const HttpFailure(this.status, this.message, {this.details, this.headers = const {}});
 
   final int status;
   final String message;
   final Object? details;
+  final Map<String, String> headers;
 }
 
 final class Request {
@@ -29,6 +30,7 @@ final class Request {
   Future<Map<String, Object?>>? _json;
 
   String get method => _raw.method;
+  String get peerAddress => _raw.connectionInfo?.remoteAddress.address ?? 'unknown';
   Uri get uri => _raw.uri;
   Map<String, List<String>> get query => uri.queryParametersAll;
   String? header(String name) => _raw.headers[name]?.join(', ');

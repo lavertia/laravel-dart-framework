@@ -10,7 +10,7 @@
 | 2C.2 | MySQL driver and nontransactional DDL migration strategy | Implemented; [CI passed](https://github.com/lavertia/laravel-dart-framework/actions/runs/47295113442) on 0.7.0-dev.1 |
 | 2C.3 | Transactional model observers, generators, casts, two-level eager loading, joins, aggregates and whereHas | Implemented; [CI passed](https://github.com/lavertia/laravel-dart-framework/actions/runs/47295113442) on 0.7.0-dev.1 |
 | 3A | Argon2id, persistent hashed bearer tokens, request-local principals and authorization policies | Implemented; [CI passed](https://github.com/lavertia/laravel-dart-framework/actions/runs/47295113442) on 0.7.0-dev.1 |
-| 3B | User provider and password login, rate limits, sessions, CSRF, reset and verification | Planned |
+| 3B | SQL identity provider, role permissions, registration/login, password change/reset, email verification, session cookies, CSRF, shared SQL rate limits | Implemented; CI pending |
 | 4 | Redis, cache, jobs, events, scheduler, workflows | Planned |
 | 5 | Storage, mail, notifications, Inertia, WebSockets, codegen | Planned |
 | 6 | Multi-isolate runtime, observability, benchmarks, security audit | Planned |

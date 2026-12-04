@@ -73,7 +73,7 @@ jobs:
           echo "MYSQL_SSL_CA=$tls/ca.pem" >> "$GITHUB_ENV"
       - run: dart pub get
       - run: dart analyze
-      - run: dart test
+      - run: dart test --concurrency=1
       - run: dart build cli --target=bin/server.dart --output=build/server
       - run: ./build/server/bundle/bin/server about
       - run: ./build/server/bundle/bin/server route:list
