@@ -1,8 +1,8 @@
 import 'dart:async';
 import 'dart:io';
 
-import 'package:mysql_client_plus/mysql_client_plus.dart' as mysql;
-import 'package:mysql_client_plus/exception.dart' as errors;
+import 'package:mysql_dart/mysql_dart.dart' as mysql;
+import 'package:mysql_dart/exception.dart' as errors;
 
 import '../config.dart';
 import 'connection.dart';
@@ -61,6 +61,7 @@ final class MysqlConnection implements NonTransactionalMigrationConnection, Dial
           userName: config.username, password: config.password,
           maxConnections: config.poolSize, secure: config.tls,
           collation: 'utf8mb4_bin', timeoutMs: 10000,
+          timeZone: '+00:00', allowPublicKeyRetrieval: false,
           securityContext: _context(config.caFile),
           onBadCertificate: (_) => false,
         );

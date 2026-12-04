@@ -15,7 +15,7 @@
 
 ## 0.6.0-dev.1
 
-- Add MySQL 8.4 driver, prepared parameter binding, pooling, MySQL SQL grammar, and same-transaction insert/read by unique key.
+- Add MySQL 8.4 driver, prepared parameter binding, pooling, MySQL SQL grammar, and same-transaction insert/read by unique key. Switched from mysql_client_plus to pinned mysql_dart 4.0.1 after integration tests exposed binary-collation text decoding defects.
 - Introduce dirty migration markers and connection-scoped migration lock for nontransactional DDL; reject DDL in normal MySQL transactions.
 - MySQL integration and regression CI pending.
 
