@@ -14,6 +14,7 @@
 | 4A | Cache contract, memory LRU, Redis TLS client, atomic add, JSON cache repository and lifecycle | Implemented; [CI passed](https://github.com/lavertia/laravel-dart-framework/actions/runs/47297352911) on 0.9.0-dev.1 |
 | 4B | SQL/Redis queues, workers, retries, lease recovery, failed jobs, local/queued events, UTC interval scheduler and checkpointed sequential workflows | Implemented; [CI passed](https://github.com/lavertia/laravel-dart-framework/actions/runs/47300620167) on 0.10.0-dev.1 |
 | 5A | Private local storage, named disks, bounded bytes and atomic file replacement | Implemented; [CI passed](https://github.com/lavertia/laravel-dart-framework/actions/runs/47300795387) on 0.11.0-dev.1 |
+| 5 CLI | Standalone global laravel launcher, local project dispatch | Implemented; CI pending |
 | 5B | Mail, notifications, Inertia, WebSockets and codegen | Planned |
 | 6 | Multi-isolate runtime, observability, benchmarks, security audit | Planned |
 

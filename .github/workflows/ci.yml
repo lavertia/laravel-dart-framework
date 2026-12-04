@@ -101,6 +101,31 @@ jobs:
             echo "REDIS_NAMESPACE=framework_ci"
           } >> "$GITHUB_ENV"
       - run: dart pub get
+      - name: Build and verify standalone laravel launcher
+        shell: bash
+        run: |
+          set -euo pipefail
+          dart compile exe packages/laravel_cli/bin/laravel.dart -o "$RUNNER_TEMP/laravel"
+          fixture="$RUNNER_TEMP/cli-fixture"
+          mkdir -p "$fixture/bin" "$fixture/nested"
+          printf 'laravel-dart-v1\n' > "$fixture/.laravel-dart"
+          printf "name: launcher_fixture\nenvironment:\n  sdk: '>=3.10.0 <4.0.0'\n" > "$fixture/pubspec.yaml"
+          cat > "$fixture/bin/artisan.dart" <<'DART'
+          import 'dart:io';
+          void main(List<String> args) {
+            if (args.length != 2 || args[0] != 'make:model' || args[1] != 'literal ; value') exit(7);
+            if (!File('.laravel-dart').existsSync()) exit(8);
+            stdout.writeln('CLI forwarded exactly.');
+            exitCode = 9;
+          }
+          DART
+          (cd "$fixture" && dart pub get)
+          set +e
+          (cd "$fixture/nested" && "$RUNNER_TEMP/laravel" make:model 'literal ; value')
+          code=$?
+          set -e
+          test "$code" = 9
+          "$RUNNER_TEMP/laravel" --cli-version
       - run: dart analyze
       - run: dart test --concurrency=1
       - run: dart build cli --target=bin/server.dart --output=build/server

@@ -35,3 +35,7 @@ Phase 4A: [cache and Redis](docs/cache.md).
 Phase 4B: [queues, events, scheduler and workflows](docs/queue.md).
 
 Phase 5A: [private local storage](docs/storage.md).
+
+## Standalone CLI
+
+See [laravel_dart_cli](packages/laravel_cli/README.md) for Dart 3.10+ global installation and short `laravel migrate` / `laravel serve` commands.

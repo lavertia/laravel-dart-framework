@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased CLI
+
+- Add dependency-free laravel_dart_cli package, executable laravel and nearest project marker resolution. Forward exact arguments to the project's Artisan entrypoint without a shell. CI pending.
+
 ## 0.11.0-dev.1
 
 - Start Phase 5A with a named StorageDisk contract, private local files, bounded object keys/bytes, traversal and symlink rejection, atomic POSIX replacement and provider binding.
