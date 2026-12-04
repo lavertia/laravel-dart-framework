@@ -7,7 +7,7 @@
 
 ## 0.12.0-dev.1
 
-- Add opt-in SMTP mail and identity delivery, database and mail notification channels, S3 path-style storage with AWS SigV4 and short HTTPS presigned URLs, core Inertia v3 page response protocol, bounded local authorized WebSocket broadcast, and controller/middleware/job/listener/provider generators. CI pending.
+- Add opt-in SMTP mail and identity delivery, database and mail notification channels, S3 path-style private object CRUD with AWS SigV4, core Inertia v3 page response protocol, bounded local authorized WebSocket broadcast, and controller/middleware/job/listener/provider generators. Presigned browser downloads deferred after HTTP 403 in integration.
 
 ## Unreleased CLI
 

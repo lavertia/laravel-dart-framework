@@ -17,6 +17,7 @@
 | 5 CLI | Standalone global laravel launcher, local project dispatch | Implemented; CI pending |
 | 5B | SMTP/identity delivery, SQL/mail notifications, S3, core Inertia v3 protocol, local authorized WebSocket broadcast, code generators | Implemented; CI pending |
 | 6A | HTTP admission cap, absolute JSON body deadline, request IDs, bounded metrics and local benchmark harness | Implemented; CI pending |
+| 5 follow-up | Presigned S3 downloads, multipart streaming, broader Inertia features and distributed WebSocket fan-out | Deferred; presigned URL integration returned 403 |
 | 6B | Multi-isolate supervisor, graceful drain, comparative benchmarks, audit and deployment | Planned |
 
 Acceptance: documented API, passing unit and integration tests, AOT builds, explicit security threat model, measured performance. Do not claim full parity prematurely.
