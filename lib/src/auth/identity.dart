@@ -233,9 +233,11 @@ final class IdentityService implements UserProvider {
       return true;
     });
   }
-  Future<bool> verifyEmail(String token, {required String peer}) async {
+  Future<bool> verifyEmail(String token, String password, {required String peer}) async {
     await _limit('verify-consume', peer);
-    return _consume(token, IdentityPurpose.verify);
+    _newPassword(password);
+    if (!_challenge.hasMatch(token)) return false;
+    return _consume(token, IdentityPurpose.verify, hash: await _hash(password));
   }
   Future<bool> resetPassword(String token, String password, {required String peer}) async {
     await _limit('reset-consume', peer);

@@ -34,7 +34,7 @@ final class IdentityRoutes {
     }
     router.post('/verify', (req) async {
       final b = await req.json();
-      if (!await identity.verifyEmail(_field(b, 'token', max: 64), peer: req.peerAddress)) throw const HttpFailure(422, 'Invalid or expired proof.');
+      if (!await identity.verifyEmail(_field(b, 'token', max: 64), _field(b, 'password'), peer: req.peerAddress)) throw const HttpFailure(422, 'Invalid or expired proof.');
       return _response(null, status: 204);
     });
     router.post('/password/reset', (req) async {

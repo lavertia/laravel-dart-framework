@@ -57,7 +57,7 @@ final class SqlRateLimiter {
       var expires = Casts.integer(row['expires_at_ms']);
       var hits = Casts.integer(row['hits']);
       if (expires <= now) { expires = now + window.inMilliseconds; hits = 0; }
-      final retry = ((expires - now) / 1000).ceil().clamp(1, 86400);
+      final retry = ((expires - now) / 1000).ceil().clamp(1, 86400).toInt();
       if (hits >= limit) return RateDecision(false, 0, retry);
       await query.update({'expires_at_ms': expires, 'hits': ++hits});
       return RateDecision(true, limit - hits, retry);
