@@ -1,0 +1,83 @@
+import 'dart:convert';
+import 'dart:io';
+import 'dart:typed_data';
+
+class HttpFailure implements Exception {
+  const HttpFailure(this.status, this.message, {this.details});
+
+  final int status;
+  final String message;
+  final Object? details;
+}
+
+final class Request {
+  Request(this._raw, Map<String, String> parameters, this._maxBodyBytes)
+      : params = Map.unmodifiable(parameters);
+
+  final HttpRequest _raw;
+  final int _maxBodyBytes;
+  final Map<String, String> params;
+  Future<Map<String, Object?>>? _json;
+
+  String get method => _raw.method;
+  Uri get uri => _raw.uri;
+  Map<String, List<String>> get query => uri.queryParametersAll;
+  String? header(String name) => _raw.headers[name]?.join(', ');
+
+  Future<Map<String, Object?>> json() => _json ??= _readJson();
+
+  Future<Map<String, Object?>> _readJson() async {
+    final type = _raw.headers.contentType?.mimeType.toLowerCase();
+    if (type == null ||
+        (type != 'application/json' &&
+            !(type.startsWith('application/') && type.endsWith('+json')))) {
+      throw const HttpFailure(415, 'Expected a JSON content type.');
+    }
+    if (_raw.contentLength > _maxBodyBytes) {
+      throw const HttpFailure(413, 'Request body is too large.');
+    }
+    final bytes = BytesBuilder(copy: false);
+    await for (final chunk in _raw) {
+      if (bytes.length + chunk.length > _maxBodyBytes) {
+        throw const HttpFailure(413, 'Request body is too large.');
+      }
+      bytes.add(chunk);
+    }
+    try {
+      final decoded = jsonDecode(utf8.decode(bytes.takeBytes()));
+      if (decoded is! Map<String, dynamic>) {
+        throw const HttpFailure(400, 'Expected a JSON object.');
+      }
+      return Map<String, Object?>.unmodifiable(decoded);
+    } on FormatException {
+      throw const HttpFailure(400, 'Malformed JSON.');
+    }
+  }
+}
+
+final class Response {
+  Response._(this.status, this.body, Map<String, String> headers)
+      : headers = Map.unmodifiable(headers);
+
+  final int status;
+  final String body;
+  final Map<String, String> headers;
+
+  factory Response.json(Object? value, {int status = 200}) => Response._(
+        status,
+        jsonEncode(value),
+        {'content-type': 'application/json; charset=utf-8'},
+      );
+
+  factory Response.text(String value, {int status = 200}) => Response._(
+        status,
+        value,
+        {'content-type': 'text/plain; charset=utf-8'},
+      );
+
+  Response withHeader(String name, String value) => Response._(
+        status,
+        body,
+        {...headers, name.toLowerCase(): value},
+      );
+}
