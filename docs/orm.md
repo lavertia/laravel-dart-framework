@@ -19,7 +19,7 @@ Models require a real unique primary key, normally the database primary key. Exp
 
 Equality scopes can be bound to a Model instance (for example scope: {'company_id': authorizedCompanyId}). They constrain reads, updates, deletes and insert values; never derive the scope from an unverified request. Raw QueryBuilder, rows() and raw SQL are trusted lower-level interfaces and bypass mass-assignment safeguards. The scope feature is not automatic tenancy, authorization or database RLS.
 
-Use the same DatabaseSession (including transaction session) for parent and child queries. Example:
+Use the same DatabaseSession (including transaction session) for parent and child queries. withRelation rejects a different session before issuing SQL; callers using loadRelation with previously loaded parents must enforce this themselves. Example:
 
     final postsForUser = HasMany<User, Post>(
       posts, parentKey: (user) => user.id, foreignKey: 'user_id',
@@ -28,4 +28,4 @@ Use the same DatabaseSession (including transaction session) for parent and chil
 
 HasOne and BelongsTo return nullable related records and reject ambiguous to-one keys. HasMany and BelongsToMany return lists, including empty lists. Relations honor related model scopes and soft-delete visibility. BelongsToMany accepts a trusted equality pivotScope. Configure foreign keys and indexes; use unique constraints on to-one and pivot keys. There is no implicit tenant constraint across different model definitions. Eager loads use bound IN predicates in batches of 500 distinct keys; within one batch has-one/many and belongs-to use one additional query, and many-to-many up to two additional queries (more for larger result sets). No lazy hidden I/O, nested eager loading, pivot writes or relationship mutation helpers yet. Large parent or related result sets still require explicit application-level pagination. Parent and relation reads are separate SQL statements; snapshot consistency requires an appropriate transaction isolation policy.
 
-Use Schema.foreignId and Blueprint.unique for constraints and Schema.index for composite indexes. Only PostgreSQL is supported. No code generation, model events, MySQL or SQLite yet. No measured performance claims.
+Use Blueprint.foreignId and Blueprint.unique for constraints and Schema.index for composite indexes. Only PostgreSQL is supported. No code generation, model events, MySQL or SQLite yet. No measured performance claims.

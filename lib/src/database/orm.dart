@@ -79,6 +79,8 @@ final class OrmQuery<T> {
   final QueryBuilder _query;
   final T Function(Row) _decode;
 
+  DatabaseSession get session => _query.session;
+
   OrmQuery<T> where(String column, Object? value,
           {Comparison comparison = Comparison.equal}) =>
       OrmQuery._(_query.where(column, value, comparison: comparison), _decode);

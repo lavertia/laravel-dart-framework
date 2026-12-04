@@ -13,6 +13,9 @@ typedef Related<P, R> = ({P model, R related});
 extension EagerLoading<P> on OrmQuery<P> {
   Future<List<Related<P, R>>> withRelation<R>(DatabaseSession session,
       Relation<P, R> relation) async {
+    if (!identical(session, this.session)) {
+      throw ArgumentError('Eager loading must use the same database session.');
+    }
     final parents = await get();
     return loadRelation(session, parents, relation);
   }

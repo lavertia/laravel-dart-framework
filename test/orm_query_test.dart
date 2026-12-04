@@ -55,4 +55,25 @@ void main() {
     expect(await relation.load(db, []), isEmpty);
     expect(db.statements, isEmpty);
   });
+  test('eager loads batch distinct keys and refuse a different session', () async {
+    final db = Recorder();
+    final other = Recorder();
+    final model = Model<Row>(table: 'children', decode: (row) => row,
+        fillable: ['parent_id']);
+    final relation = HasMany<Row, Row>(model,
+        parentKey: (row) => row['id'], foreignKey: 'parent_id');
+    final parents = <Row>[
+      for (var i = 0; i < 501; i++) {'id': i},
+      {'id': 0},
+    ];
+    final result = await relation.load(db, parents);
+    expect(result.length, 502);
+    expect(db.statements.length, 2);
+    expect(db.statements[0].parameters.length, 500);
+    expect(db.statements[1].parameters, [500]);
+    await expectLater(model.query(db).withRelation(other, relation),
+        throwsArgumentError);
+    expect(other.statements, isEmpty);
+    expect(db.statements.length, 2);
+  });
 }
