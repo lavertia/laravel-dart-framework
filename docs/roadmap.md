@@ -16,7 +16,8 @@
 | 5A | Private local storage, named disks, bounded bytes and atomic file replacement | Implemented; [CI passed](https://github.com/lavertia/laravel-dart-framework/actions/runs/47300795387) on 0.11.0-dev.1 |
 | 5 CLI | Standalone global laravel launcher, local project dispatch | Implemented; CI pending |
 | 5B | SMTP/identity delivery, SQL/mail notifications, S3, core Inertia v3 protocol, local authorized WebSocket broadcast, code generators | Implemented; CI pending |
-| 6 | Multi-isolate runtime, observability, benchmarks, security audit | Planned |
+| 6A | HTTP admission cap, absolute JSON body deadline, request IDs, bounded metrics and local benchmark harness | Implemented; CI pending |
+| 6B | Multi-isolate supervisor, graceful drain, comparative benchmarks, audit and deployment | Planned |
 
 Acceptance: documented API, passing unit and integration tests, AOT builds, explicit security threat model, measured performance. Do not claim full parity prematurely.
 

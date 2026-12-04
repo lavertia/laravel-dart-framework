@@ -2,7 +2,7 @@
 
 Independent, unofficial Laravel-inspired backend framework in Dart, maintained under Lavertia. Not affiliated with Laravel or Dart on Dox.
 
-Version 0.12.0-dev.1 — experimental, not production ready.
+Version 0.13.0-dev.1 — experimental, not production ready.
 
 Includes HTTP server, routing, route groups, middleware, bounded JSON input, validation, typed DI, configuration, service providers, CLI and integration test helpers. Phase 2A adds PostgreSQL, parameterized query building, transactions, migrations, and a typed data mapper. See [database docs](docs/database.md). Requires Dart 3.13 or newer (the standalone launcher requires only Dart 3.10).
 
@@ -41,3 +41,5 @@ Phase 5A: [private local storage](docs/storage.md).
 See [laravel_dart_cli](packages/laravel_cli/README.md) for Dart 3.10+ global installation and short `laravel migrate` / `laravel serve` commands.
 
 Phase 5B: [mail, notifications, S3, Inertia and broadcasting](docs/full-stack.md).
+
+Phase 6A: [runtime and performance measurement](docs/runtime.md).

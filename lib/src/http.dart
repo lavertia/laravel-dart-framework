@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
@@ -12,11 +13,13 @@ class HttpFailure implements Exception {
 }
 
 final class Request {
-  Request(this._raw, Map<String, String> parameters, this._maxBodyBytes)
+  Request(this._raw, Map<String, String> parameters, this._maxBodyBytes,
+      {this.bodyTimeout = const Duration(seconds: 15)})
       : params = Map.unmodifiable(parameters);
 
   final HttpRequest _raw;
   final int _maxBodyBytes;
+  final Duration bodyTimeout;
   final Map<String, String> params;
   final Map<Type, Object> _attributes = {};
 
@@ -48,11 +51,24 @@ final class Request {
       throw const HttpFailure(413, 'Request body is too large.');
     }
     final bytes = BytesBuilder(copy: false);
-    await for (final chunk in _raw) {
-      if (bytes.length + chunk.length > _maxBodyBytes) {
-        throw const HttpFailure(413, 'Request body is too large.');
+    final stream = StreamIterator<List<int>>(_raw);
+    final elapsed = Stopwatch()..start();
+    try {
+      while (true) {
+        final remaining = bodyTimeout - elapsed.elapsed;
+        if (remaining <= Duration.zero) throw const HttpFailure(408, 'Request body deadline exceeded.');
+        final more = await stream.moveNext().timeout(remaining, onTimeout: () {
+          throw const HttpFailure(408, 'Request body deadline exceeded.');
+        });
+        if (!more) break;
+        final chunk = stream.current;
+        if (bytes.length + chunk.length > _maxBodyBytes) {
+          throw const HttpFailure(413, 'Request body is too large.');
+        }
+        bytes.add(chunk);
       }
-      bytes.add(chunk);
+    } finally {
+      await stream.cancel();
     }
     try {
       final decoded = jsonDecode(utf8.decode(bytes.takeBytes()));

@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.13.0-dev.1
+
+- Phase 6A: bounded HTTP admission, absolute JSON read deadline, generated request IDs, sanitized optional request events, per-isolate metrics and loopback benchmark harness. CI pending.
+- Dart >=3.13 for explicit WebSocket frame-size limits; standalone CLI stays >=3.10.
+
 ## 0.12.0-dev.1
 
 - Add opt-in SMTP mail and identity delivery, database and mail notification channels, S3 path-style storage with AWS SigV4 and short HTTPS presigned URLs, core Inertia v3 page response protocol, bounded local authorized WebSocket broadcast, and controller/middleware/job/listener/provider generators. CI pending.

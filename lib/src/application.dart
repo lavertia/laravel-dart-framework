@@ -6,6 +6,7 @@ import 'container.dart';
 import 'http.dart';
 import 'provider.dart';
 import 'router.dart';
+import 'runtime.dart';
 
 final class Application {
   Application.configure({
@@ -15,7 +16,9 @@ final class Application {
     List<ServiceProvider> providers = const [],
     AppConfig? config,
     int? maxJsonBodyBytes,
+    HttpRuntime? runtime,
   })  : config = config ?? AppConfig(),
+        runtime = runtime ?? HttpRuntime(),
         _middleware = List.unmodifiable(middleware),
         _providers = List.unmodifiable(providers),
         _maxJsonBodyBytes = maxJsonBodyBytes ??
@@ -25,6 +28,7 @@ final class Application {
       throw ArgumentError.value(_maxJsonBodyBytes, 'maxJsonBodyBytes');
     }
     container.instance<AppConfig>(this.config);
+    container.instance<HttpRuntime>(this.runtime);
     for (final provider in _providers) {
       provider.register(container, this.config);
     }
@@ -35,6 +39,7 @@ final class Application {
   }
 
   final AppConfig config;
+  final HttpRuntime runtime;
   final Container container = Container();
   final Router _router = Router();
   final List<Middleware> _middleware;
@@ -145,10 +150,37 @@ final class Application {
   }
 
   Future<void> _handle(HttpRequest raw) async {
+    final timer = Stopwatch()..start();
+    final id = runtime.newRequestId();
+    final accepted = runtime.enter();
+    var status = 0;
+    try {
+      raw.response.headers.set('x-request-id', id.value);
+      if (!accepted) {
+        raw.response.statusCode = 503;
+        raw.response.headers.set('retry-after', '1');
+        raw.response.headers.set('cache-control', 'no-store');
+        raw.response.headers.contentType = ContentType.json;
+        raw.response.persistentConnection = false;
+        if (raw.method != 'HEAD') raw.response.write('{"message":"Server busy."}');
+        await raw.response.close();
+        status = 503;
+      } else {
+        status = await _handleRequest(raw, id);
+      }
+    } catch (_) {
+      try { await raw.response.close(); } catch (_) {}
+    } finally {
+      runtime.finish(id, raw.method, status, timer.elapsedMicroseconds, accepted: accepted);
+    }
+  }
+
+  Future<int> _handleRequest(HttpRequest raw, RequestId id) async {
     Response response;
     try {
       final match = _router.resolve(raw.method, raw.uri);
-      final request = Request(raw, match.params, _maxJsonBodyBytes);
+      final request = Request(raw, match.params, _maxJsonBodyBytes, bodyTimeout: runtime.bodyTimeout);
+      request.setAttribute<RequestId>(id);
       Handler handler = match.handler ??
           (_) {
             final result = Response.json({
@@ -184,12 +216,12 @@ final class Application {
         try {
           final socket = await WebSocketTransformer.upgrade(raw,
               compression: CompressionOptions.compressionOff, maxPayloadLength: 16384);
-          try { await upgrade(socket); }
-          catch (_) { await socket.close(1011, 'Connection error'); }
+          unawaited(_serveSocket(socket, upgrade));
+          return 101;
         } catch (_) {
           try { await raw.response.close(); } catch (_) {}
+          return 0;
         }
-        return;
       }
     }
     try {
@@ -199,19 +231,26 @@ final class Application {
       if (response.status >= 400) {
         raw.response.headers.set('cache-control', 'no-store');
       }
-      if (response.status == 413) raw.response.persistentConnection = false;
+      if (response.status == 413 || response.status == 408) raw.response.persistentConnection = false;
       if (raw.method != 'HEAD' &&
           response.status != 204 &&
           response.status != 304) {
         raw.response.write(response.body);
       }
       await raw.response.close();
+      return response.status;
     } catch (_) {
       try {
         await raw.response.close();
       } catch (_) {
         // A disconnected client must not terminate the server.
       }
+      return 0;
     }
+  }
+
+  Future<void> _serveSocket(WebSocket socket, Future<void> Function(WebSocket) handler) async {
+    try { await handler(socket); }
+    catch (_) { try { await socket.close(1011, 'Connection error'); } catch (_) {} }
   }
 }

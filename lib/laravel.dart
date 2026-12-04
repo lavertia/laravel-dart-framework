@@ -8,3 +8,4 @@ export 'src/http.dart' show HttpFailure, Request, Response;
 export 'src/provider.dart' show ServiceProvider;
 export 'src/router.dart' show Handler, Middleware, Router;
 export 'src/validation.dart' show Input, ValidationFailure;
+export 'src/runtime.dart' show HttpRuntime, RequestId, RequestEvent;
