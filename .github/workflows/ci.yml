@@ -21,20 +21,6 @@ jobs:
           --health-interval 5s
           --health-timeout 5s
           --health-retries 20
-      mysql:
-        image: mysql:8.4
-        env:
-          MYSQL_ROOT_PASSWORD: local_ci_root
-          MYSQL_DATABASE: laravel_mysql_test
-          MYSQL_USER: laravel
-          MYSQL_PASSWORD: local_ci_password
-        ports:
-          - 3306:3306
-        options: >-
-          --health-cmd="mysqladmin ping -h 127.0.0.1 -uroot -plocal_ci_root"
-          --health-interval 5s
-          --health-timeout 5s
-          --health-retries 30
     env:
       RUN_MYSQL_TESTS: '1'
       MYSQL_HOST: 127.0.0.1
@@ -54,6 +40,37 @@ jobs:
       - uses: dart-lang/setup-dart@v1
         with:
           sdk: stable
+      - name: Start MySQL with verified TLS
+        shell: bash
+        run: |
+          set -eu
+          tls="$RUNNER_TEMP/mysql-tls"
+          mkdir -p "$tls"
+          openssl req -x509 -newkey rsa:2048 -nodes -days 2 -subj '/CN=Laravel Dart CI CA' -keyout "$tls/ca-key.pem" -out "$tls/ca.pem"
+          openssl req -newkey rsa:2048 -nodes -subj '/CN=localhost' -keyout "$tls/server-key.pem" -out "$tls/server.csr"
+          printf 'subjectAltName=DNS:localhost,IP:127.0.0.1\nextendedKeyUsage=serverAuth\n' > "$tls/extensions.cnf"
+          openssl x509 -req -in "$tls/server.csr" -CA "$tls/ca.pem" -CAkey "$tls/ca-key.pem" -CAcreateserial -out "$tls/server.pem" -days 2 -extfile "$tls/extensions.cnf"
+          mkdir -p "$tls/server"
+          cp "$tls/ca.pem" "$tls/server.pem" "$tls/server-key.pem" "$tls/server/"
+          chmod 755 "$tls/server"
+          chmod 644 "$tls/server/"*.pem
+          docker run -d --name lavertia-mysql-ci -p 127.0.0.1:3306:3306 \
+            -e MYSQL_ROOT_PASSWORD=local_ci_root \
+            -e MYSQL_DATABASE=laravel_mysql_test \
+            -e MYSQL_USER=laravel -e MYSQL_PASSWORD=local_ci_password \
+            -v "$tls/server:/tls:ro" mysql:8.4 \
+            --ssl-ca=/tls/ca.pem --ssl-cert=/tls/server.pem --ssl-key=/tls/server-key.pem \
+            --require_secure_transport=ON
+          ready=false
+          for attempt in $(seq 1 60); do
+            if docker exec lavertia-mysql-ci mysql -h 127.0.0.1 --ssl-mode=REQUIRED -ularavel -plocal_ci_password laravel_mysql_test -e 'SELECT 1' >/dev/null 2>&1; then
+              ready=true
+              break
+            fi
+            sleep 1
+          done
+          test "$ready" = true
+          echo "MYSQL_SSL_CA=$tls/ca.pem" >> "$GITHUB_ENV"
       - run: dart pub get
       - run: dart analyze
       - run: dart test
@@ -62,3 +79,6 @@ jobs:
       - run: ./build/server/bundle/bin/server route:list
       - run: dart build cli --target=bin/sqlite_smoke.dart --output=build/sqlite
       - run: ./build/sqlite/bundle/bin/sqlite_smoke
+      - name: Remove MySQL container
+        if: always()
+        run: docker rm -f lavertia-mysql-ci || true

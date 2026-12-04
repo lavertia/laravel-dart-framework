@@ -42,7 +42,9 @@ void main() {
       if (!database.endsWith('_test')) throw StateError('Dedicated test database required.');
       db = MysqlConnection(MysqlConfig(host: e['MYSQL_HOST']!, database: database,
           username: e['MYSQL_USERNAME']!, password: e['MYSQL_PASSWORD']!,
-          port: int.parse(e['MYSQL_PORT']!), tls: false));
+          port: int.parse(e['MYSQL_PORT']!), tls: true, caFile: e['MYSQL_SSL_CA']!));
+      final tls = await db.execute("SHOW SESSION STATUS LIKE 'Ssl_cipher'");
+      expect(tls.rows.single.values.last.toString(), isNotEmpty);
       await db.execute('DROP TABLE IF EXISTS mysql_children');
       await db.execute('DROP TABLE IF EXISTS mysql_items');
       await db.execute('DROP TABLE IF EXISTS laravel_migrations');
