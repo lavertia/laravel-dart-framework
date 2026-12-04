@@ -8,6 +8,11 @@
 - Correct unsupported WebSocket shutdown/busy codes and add real socket regressions.
 - Add reproducible Dart/Go/Rust/PHP microbenchmarks with server CPU/RSS sampling, lockfile enforcement, Pub advisory scans, macOS Intel/Apple Silicon CI and deployment review.
 - Format the Dart source and enforce formatting in CI.
+- Complete the scoped Phase 6 milestone at verified code revision [`8da2ace0627b9039afd3e55ec2138cd6d645c785`](https://github.com/lavertia/laravel-dart-framework/commit/8da2ace0627b9039afd3e55ec2138cd6d645c785). [Linux CI passed](https://github.com/lavertia/laravel-dart-framework/actions/runs/47308264804/job/144956718229): **120 framework tests**, formatting/analysis, standalone CLI checks, native bundles, PostgreSQL/SQLite/MySQL integration, and TLS Redis/SMTP/S3 checks. PostgreSQL uses isolated loopback without TLS in this job; MySQL uses trusted TLS.
+- Verify [macOS 15 Intel and Apple Silicon plus the comparative benchmark workflow](https://github.com/lavertia/laravel-dart-framework/actions/runs/47308264798). Both macOS jobs passed applicable tests and native SQLite/runtime signal checks; Linux services are tested separately.
+- Record a successful hosted Pub advisory scan in [Linux CI](https://github.com/lavertia/laravel-dart-framework/actions/runs/47308264804): **78 resolved hosted dependencies**, no known advisories returned on 2026-12-04. Local/Git/SDK and operating-system/image dependencies are outside this scan.
+
+Phase 6 completion is limited to the [documented acceptance scope](docs/roadmap.md#phase-6--scoped-delivery-complete). This development release remains experimental: no full Laravel/Inertia parity, official affiliation, independent security certification, arbitrary Future cancellation, distributed WebSocket broker, S3 presigned download support, or production-performance superiority is claimed. The PHP benchmark reference is its development server, not Laravel/PHP-FPM/Octane. Inertia SSR/uploads and application-owned session error/flash persistence remain outside the adapter scope.
 
 ## 0.13.0-dev.1
 

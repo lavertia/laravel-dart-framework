@@ -4,6 +4,7 @@
 
 Version 0.14.0-dev.1 adds supervised AOT HTTP workers, graceful drain, private Prometheus metrics and expanded Inertia v3 support. Read the [Laravel Dart documentation](https://github.com/lavertia/laravel-dart-docs) for installation, macOS commands, API guides, deployment and reusable development prompts. This is an independent experimental project.
 
+Verified runtime revision: [`8da2ace`](https://github.com/lavertia/laravel-dart-framework/commit/8da2ace0627b9039afd3e55ec2138cd6d645c785). [Linux CI](https://github.com/lavertia/laravel-dart-framework/actions/runs/47308264804) passed 120 tests, native integration checks and a 78-package hosted Pub advisory check; [Phase 6 CI](https://github.com/lavertia/laravel-dart-framework/actions/runs/47308264798) passed native macOS Intel/Apple silicon checks and the comparative benchmark harness. See the [acceptance scope](docs/roadmap.md#phase-6--scoped-delivery-complete) for evidence and limits.
 
 Independent, unofficial Laravel-inspired backend framework in Dart, maintained under Lavertia. Not affiliated with Laravel or Dart on Dox.
 
@@ -21,7 +22,7 @@ See the [starter](https://github.com/lavertia/laravel-dart), [foundation](docs/f
     dart build cli --target=bin/server.dart --output=build/server
     ./build/server/bundle/bin/server about
 
-A first CI benchmark smoke is documented in [runtime](docs/runtime.md); no comparative performance or production readiness claims.
+The [measured benchmark report](docs/benchmarks.md) records comparable-output Dart, Go, Rust and PHP development-server workloads, with raw measurements and explicit limits. It is not a Laravel/PHP-FPM comparison or a production capacity claim.
 
 Phase 2B ORM foundation: [typed models, scoped repositories and eager relations](docs/orm.md).
 
@@ -48,3 +49,5 @@ See [laravel_dart_cli](packages/laravel_cli/README.md) for Dart 3.10+ global ins
 Phase 5B: [mail, notifications, S3, Inertia and broadcasting](docs/full-stack.md).
 
 Phase 6A: [runtime and performance measurement](docs/runtime.md).
+
+Phase 6B: [supervised workers, graceful drain and Prometheus](docs/runtime.md), [benchmark lab](benchmarks/README.md), and [contributor security review](docs/security-review.md).
