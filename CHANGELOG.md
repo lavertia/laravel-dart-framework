@@ -5,7 +5,7 @@
 - Typed model definitions and explicit-session repositories; mass assignment rejection, equality scopes, timestamps and soft delete/restore/force-delete.
 - Bound whereIn queries and batched HasOne, HasMany, BelongsTo and BelongsToMany eager loading.
 - Foreign keys and composite unique constraints for PostgreSQL schema builder.
-- Unit and real PostgreSQL integration tests; CI pending. Existing ModelQuery API retained.
+- [CI passed](https://github.com/lavertia/laravel-dart-framework/actions/runs/47291125971): static analysis, PostgreSQL 18 integration, all four relations, query counts, batching, scope isolation, soft deletion, transaction rollback and native compilation. Existing ModelQuery API retained. Fixed a SQL placeholder patch error and added same-session eager loading protection before verification.
 - MySQL/SQLite, model events, nested eager loading and generators deferred.
 
 ## 0.3.0-dev.1

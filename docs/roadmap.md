@@ -5,7 +5,7 @@
 | 0 | HTTP, routing, middleware, validation, DI, tests | CI passed (initial Phase 0 commit) |
 | 1 | Configuration, providers, lifecycle, CLI and test helpers | Implemented; [CI passed](https://github.com/lavertia/laravel-dart-framework/actions/runs/47288882910) on 0.2.0-dev.1 |
 | 2A | PostgreSQL pool, named connections, transactions, query builder, schema, migration batches, pagination, typed mapper | Implemented; [PostgreSQL 18 CI passed](https://github.com/lavertia/laravel-dart-framework/actions/runs/47289723068) on 0.3.0-dev.1 |
-| 2B | Typed model definitions, scoped repositories, mass assignment guards, timestamps, soft deletes, four batched relations, foreign keys | Implemented; CI pending |
+| 2B | Typed model definitions, scoped repositories, mass assignment guards, timestamps, soft deletes, four batched relations, foreign keys | Implemented; [PostgreSQL 18 CI passed](https://github.com/lavertia/laravel-dart-framework/actions/runs/47291125971) on 0.4.0-dev.1 |
 | 2C | MySQL/SQLite dialects, code generation, model events and observers, advanced queries | Planned |
 | 3 | Authentication, policies, sessions, CSRF, password hashing, rate limits | Planned |
 | 4 | Redis, cache, jobs, events, scheduler, workflows | Planned |
