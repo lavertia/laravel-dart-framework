@@ -16,7 +16,7 @@ extension EagerLoading<P> on OrmQuery<P> {
     if (!identical(session, this.session)) {
       throw ArgumentError('Eager loading must use the same database session.');
     }
-    final parents = await get();
+    final parents = await this.get();
     return loadRelation(session, parents, relation);
   }
 }
