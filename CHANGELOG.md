@@ -5,7 +5,7 @@
 - Add SQLite 3.9.2 driver in a dedicated isolate, serialized transactions, file persistence, WAL and foreign-key enforcement.
 - Introduce session dialects, portable numbered parameters, schema and migration ledger handling.
 - Raise Dart minimum to 3.10 and use native asset-aware dart build cli bundles.
-- SQLite and PostgreSQL regression tests plus native SQLite smoke check added; CI pending.
+- [CI passed](https://github.com/lavertia/laravel-dart-framework/actions/runs/47292454056): PostgreSQL and SQLite regression tests, independent SQLite worker locking, transactions, persistence, and native SQLite bundle execution.
 - MySQL and remaining advanced ORM features are not implemented in this milestone.
 
 ## 0.4.0-dev.1
