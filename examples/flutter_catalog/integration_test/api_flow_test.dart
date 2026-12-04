@@ -8,20 +8,58 @@ import 'package:laravel_flutter_catalog/core/di/app_dependencies.dart';
 import 'package:laravel_flutter_catalog/core/i18n/generated/translations.g.dart';
 import 'package:laravel_flutter_catalog/features/catalog/application/catalog_cubit.dart';
 
+var _frameTimedOut = false;
+
+String _routeState(Finder finder) {
+  final matches = finder.evaluate();
+  if (matches.isEmpty) return 'matches=0';
+  final route = ModalRoute.of(matches.first);
+  return 'matches=${matches.length}, current=${route?.isCurrent}, '
+      'animation=${route?.animation?.status}, '
+      'secondaryAnimation=${route?.secondaryAnimation?.status}';
+}
+
 Future<void> waitFor(WidgetTester tester, Finder finder) async {
   final deadline = DateTime.now().add(const Duration(seconds: 25));
+  final target = finder.describeMatch(Plurality.one);
   while (DateTime.now().isBefore(deadline)) {
-    await tester.pump(const Duration(milliseconds: 100));
+    await tester
+        .pump(const Duration(milliseconds: 100))
+        .timeout(
+          const Duration(seconds: 3),
+          onTimeout: () {
+            _frameTimedOut = true;
+            fail(
+              'No Flutter frame while waiting for $target: '
+              '${_routeState(finder)}, '
+              'lifecycle=${tester.binding.lifecycleState}, '
+              'framesEnabled=${tester.binding.framesEnabled}, '
+              'hasScheduledFrame=${tester.binding.hasScheduledFrame}, '
+              'phase=${tester.binding.schedulerPhase}.',
+            );
+          },
+        );
     if (finder.evaluate().isEmpty) continue;
     final route = ModalRoute.of(finder.evaluate().first);
-    final status = route?.animation?.status;
-    if (status == AnimationStatus.forward || status == AnimationStatus.reverse)
+    if (route != null && !route.isCurrent) continue;
+    final transitionStatuses = [
+      route?.animation?.status,
+      route?.secondaryAnimation?.status,
+    ];
+    if (transitionStatuses.any(
+      (status) =>
+          status == AnimationStatus.forward ||
+          status == AnimationStatus.reverse,
+    )) {
       continue;
+    }
     expect(finder, findsWidgets);
     return;
   }
-  expect(finder, findsWidgets);
-  fail('The target route did not become ready before the deadline.');
+  fail(
+    'The target $target did not become ready before the deadline: '
+    '${_routeState(finder)}.',
+  );
 }
 
 Future<void> signIn(WidgetTester tester, String email, String password) async {
@@ -94,6 +132,7 @@ void main() {
   testWidgets(
     'real API: authentication, pagination, create/edit/delete, validation and forbidden writes',
     (tester) async {
+      _frameTimedOut = false;
       if ([
         endpoint,
         adminEmail,
@@ -112,6 +151,7 @@ void main() {
         baseUrl: origin,
         allowInsecureLoopback: allowLoopback,
         tokenStore: MemoryTokenStore(),
+        requestTimeout: const Duration(seconds: 5),
       );
       final appClient = LaravelClient(
         baseUrl: origin,
@@ -172,7 +212,15 @@ void main() {
           find.byKey(const Key('save-product-button')),
         );
         await tester.tap(find.byKey(const Key('save-product-button')));
-        await waitFor(tester, find.text('Integration created'));
+        // The editor's EditableText also contains the new name. Wait for the
+        // catalog route before asserting the saved list row.
+        await waitFor(tester, find.byKey(const Key('new-product-button')));
+        expect(
+          find.byWidgetPredicate(
+            (widget) => widget is Text && widget.data == 'Integration created',
+          ),
+          findsOneWidget,
+        );
         debugPrint('Integration stage: product creation verified.');
         final page = await seed.products.list(perPage: 100);
         final created = page.items.singleWhere(
@@ -204,7 +252,13 @@ void main() {
           find.byKey(const Key('save-product-button')),
         );
         await tester.tap(find.byKey(const Key('save-product-button')));
-        await waitFor(tester, find.text('Integration renamed'));
+        await waitFor(tester, find.byKey(const Key('new-product-button')));
+        expect(
+          find.byWidgetPredicate(
+            (widget) => widget is Text && widget.data == 'Integration renamed',
+          ),
+          findsOneWidget,
+        );
         debugPrint('Integration stage: product rename verified.');
         final renamed = await seed.products.find(created.id);
         expect(renamed.sku, 'UI-$nonce');
@@ -249,17 +303,46 @@ void main() {
         await waitFor(tester, find.byKey(const Key('sign-in-button')));
         expect(tester.takeException(), isNull);
       } finally {
-        await tester.pumpWidget(const SizedBox.shrink());
-        await dependencies.dispose();
-        for (final id in ids) {
+        // Cleanup must not hide the original assertion or spend minutes on an
+        // unavailable disposable fixture. Closing always cancels active calls.
+        // A timed-out pump may still be pending inside the live binding. Do not
+        // schedule a second pump in that case; the driver disposes the browser.
+        if (!_frameTimedOut) {
           try {
-            await seed.products.delete(id);
-          } on ApiNotFoundException {
-            // The UI may have deleted its own test row before a later assertion.
+            await tester
+                .pumpWidget(const SizedBox.shrink())
+                .timeout(const Duration(seconds: 3));
+          } catch (_) {
+            debugPrint('Fixture cleanup: the test view could not be detached.');
           }
         }
-        await seed.auth.logout();
-        await seed.close();
+        try {
+          await dependencies.dispose();
+        } finally {
+          try {
+            final deadline = DateTime.now().add(const Duration(seconds: 10));
+            for (final id in ids) {
+              if (DateTime.now().isAfter(deadline)) break;
+              try {
+                await seed.products.delete(id);
+              } on ApiNotFoundException {
+                // A test may already have removed its own row.
+              } on ApiException {
+                debugPrint(
+                  'Fixture cleanup: remaining rows are left for fixture teardown.',
+                );
+                break;
+              }
+            }
+            try {
+              await seed.auth.logout();
+            } on ApiException {
+              debugPrint('Fixture cleanup: server logout was not confirmed.');
+            }
+          } finally {
+            await seed.close();
+          }
+        }
       }
     },
     timeout: const Timeout(Duration(minutes: 4)),

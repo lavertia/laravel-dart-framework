@@ -159,7 +159,8 @@ void main() {
         'Example',
         'literal;\$HOME',
       ]);
-      expect(call.cwd, root.path);
+      // macOS systemTemp may use /var while the CLI resolves /private/var.
+      expect(call.cwd, await root.resolveSymbolicLinks());
       expect(call.inherit, isTrue);
     },
   );
@@ -202,8 +203,11 @@ void main() {
       );
       final create = processes.calls.last;
       expect(create.arguments, contains('--no-pub'));
+      final canonicalRoot = await root.resolveSymbolicLinks();
       expect(
-        create.arguments.last.startsWith(root.path + Platform.pathSeparator),
+        create.arguments.last.startsWith(
+          canonicalRoot + Platform.pathSeparator,
+        ),
         isFalse,
       );
       expect(await cli.run(['install:flutter'], workingDirectory: root), 2);
