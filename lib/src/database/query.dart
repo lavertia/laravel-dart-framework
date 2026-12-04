@@ -35,7 +35,7 @@ final class Page<T> {
   int get lastPage => total == 0 ? 1 : (total + perPage - 1) ~/ perPage;
 }
 
-/// Immutable PostgreSQL query builder. Values are always bound separately.
+/// Immutable dialect-aware query builder. Values are always bound separately.
 final class QueryBuilder {
   QueryBuilder(this.session, this.tableName)
       : _columns = const [], _filters = const [], _orders = const [],
@@ -114,7 +114,7 @@ final class QueryBuilder {
         final placeholders = <String>[];
         for (final value in values) {
           parameters.add(value);
-          placeholders.add(r'$' + parameters.length.toString());
+          placeholders.add(dialectOf(session).parameter(parameters.length));
         }
         return column + ' IN (' + placeholders.join(', ') + ')';
       }
@@ -124,7 +124,7 @@ final class QueryBuilder {
       }
       parameters.add(filter.value);
       return column + ' ' + filter.comparison.sql + ' ' +
-          r'$' + parameters.length.toString();
+          dialectOf(session).parameter(parameters.length);
     }).join(' AND ');
   }
 
@@ -139,11 +139,14 @@ final class QueryBuilder {
     }
     if (_limit != null) {
       parameters.add(_limit);
-      buffer.write(' LIMIT ' + r'$' + parameters.length.toString());
+      buffer.write(' LIMIT ' + dialectOf(session).parameter(parameters.length));
     }
     if (_offset != null) {
+      if (_limit == null && dialectOf(session) == SqlDialect.sqlite) {
+        buffer.write(' LIMIT -1');
+      }
       parameters.add(_offset);
-      buffer.write(' OFFSET ' + r'$' + parameters.length.toString());
+      buffer.write(' OFFSET ' + dialectOf(session).parameter(parameters.length));
     }
     return SqlQuery(buffer.toString(), parameters);
   }
@@ -187,7 +190,7 @@ final class QueryBuilder {
       throw StateError('Insert requires an unmodified table query.');
     }
     final columns = values.keys.map(quoteIdentifier).join(', ');
-    final placeholders = List.generate(values.length, (i) => r'$' + (i + 1).toString()).join(', ');
+    final placeholders = List.generate(values.length, (i) => dialectOf(session).parameter(i + 1)).join(', ');
     final result = await _run(SqlQuery('INSERT INTO ' + quoteIdentifier(tableName) +
         ' (' + columns + ') VALUES (' + placeholders + ') RETURNING *', values.values));
     return result.rows.single;
@@ -207,7 +210,7 @@ final class QueryBuilder {
     final assignments = values.entries.map((entry) {
       final column = quoteIdentifier(entry.key);
       parameters.add(entry.value);
-      return column + ' = ' + r'$' + parameters.length.toString();
+      return column + ' = ' + dialectOf(session).parameter(parameters.length);
     }).join(', ');
     final sql = 'UPDATE ' + quoteIdentifier(tableName) + ' SET ' +
         assignments + _where(parameters);

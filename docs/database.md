@@ -17,3 +17,7 @@ Verification: unit tests plus PostgreSQL service integration, including SQL bind
 ## Phase 2B extension
 
 The original ModelQuery is retained. New typed models, explicit repositories and batched relations are described in [ORM](orm.md). The legacy limitations above describe Phase 2A.
+
+## Phase 2C.1 extension
+
+SQLite is now a second supported dialect; see [SQLite and native builds](sqlite.md). Previous PostgreSQL-only statements describe the earlier milestones.

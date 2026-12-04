@@ -8,8 +8,8 @@ abstract class Migration {
   Future<void> down(DatabaseSession tx);
 }
 
-/// PostgreSQL migration runner. One transaction per batch, advisory lock
-/// serializes concurrent migrate/rollback calls against the same database.
+/// Transactional migration runner. PostgreSQL uses an advisory lock; SQLite
+/// transactions acquire a database write reservation before reading the ledger.
 final class Migrator {
   Migrator(this.connection, List<Migration> migrations)
       : migrations = List.unmodifiable(migrations) {
@@ -32,10 +32,13 @@ final class Migrator {
 
   Future<List<Row>> _history(DatabaseSession tx) async {
     // Dedicated lock key for this migration ledger. Held until transaction ends.
-    await tx.execute('SELECT pg_advisory_xact_lock(710494512, 1)');
+    final dialect = dialectOf(tx);
+    if (dialect == SqlDialect.postgres) {
+      await tx.execute('SELECT pg_advisory_xact_lock(710494512, 1)');
+    }
     await tx.execute('CREATE TABLE IF NOT EXISTS laravel_migrations '
         '(name TEXT PRIMARY KEY, batch INTEGER NOT NULL CHECK (batch > 0), '
-        'applied_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP)');
+        'applied_at ' + dialect.timestampType + ' NOT NULL DEFAULT CURRENT_TIMESTAMP)');
     final rows = await QueryBuilder(tx, _table).orderBy('name').get();
     for (var i = 0; i < rows.length; i++) {
       if (i >= migrations.length || rows[i]['name'] != migrations[i].name) {

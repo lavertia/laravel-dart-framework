@@ -37,6 +37,8 @@ jobs:
       - run: dart pub get
       - run: dart analyze
       - run: dart test
-      - run: dart compile exe example/server.dart -o build_server
-      - run: ./build_server about
-      - run: ./build_server route:list
+      - run: dart build cli --target=bin/server.dart --output=build/server
+      - run: ./build/server/bundle/bin/server about
+      - run: ./build/server/bundle/bin/server route:list
+      - run: dart build cli --target=bin/sqlite_smoke.dart --output=build/sqlite
+      - run: ./build/sqlite/bundle/bin/sqlite_smoke

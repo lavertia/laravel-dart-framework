@@ -1,11 +1,12 @@
 name: laravel_dart_framework
 description: Independent Laravel-inspired server-side Dart framework.
-version: 0.4.0-dev.1
+version: 0.5.0-dev.1
 publish_to: none
 repository: https://github.com/lavertia/laravel-dart-framework
 environment:
-  sdk: '>=3.9.0 <4.0.0'
+  sdk: '>=3.10.0 <4.0.0'
 dependencies:
   postgres: 3.7.0
+  sqlite3: 3.9.2
 dev_dependencies:
   test: ^1.25.0

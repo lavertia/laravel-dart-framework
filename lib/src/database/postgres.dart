@@ -48,7 +48,10 @@ final class PostgresConfig {
   final bool tls;
 }
 
-final class PostgresConnection implements DatabaseConnection {
+final class PostgresConnection implements DatabaseConnection, DialectAwareSession {
+  @override
+  SqlDialect get dialect => SqlDialect.postgres;
+
   PostgresConnection(PostgresConfig config)
       : _pool = pg.Pool<Object?>.withEndpoints([
           pg.Endpoint(
@@ -114,7 +117,10 @@ Future<QueryResult> _execute(pg.Session session, String sql,
       result.affectedRows);
 }
 
-final class _TransactionSession implements DatabaseSession {
+final class _TransactionSession implements DialectAwareSession {
+  @override
+  SqlDialect get dialect => SqlDialect.postgres;
+
   _TransactionSession(this._session);
   final pg.Session _session;
   bool active = true;
