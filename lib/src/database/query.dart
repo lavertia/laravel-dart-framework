@@ -1,5 +1,11 @@
 import 'connection.dart';
 
+enum Aggregate {
+  sum('SUM'), average('AVG'), min('MIN'), max('MAX');
+  const Aggregate(this.sql);
+  final String sql;
+}
+
 enum Comparison {
   equal('='), notEqual('<>'), greater('>'), greaterOrEqual('>='),
   less('<'), lessOrEqual('<='), like('LIKE');
@@ -24,6 +30,12 @@ final class SqlQuery {
 }
 
 typedef _Predicate = ({String column, Comparison comparison, Object? value, bool inList});
+final class _RelatedFilter {
+  const _RelatedFilter(this.query, this.foreignKey);
+  final QueryBuilder query;
+  final String foreignKey;
+}
+
 typedef _Order = ({String column, bool descending});
 
 final class Page<T> {
@@ -88,6 +100,28 @@ final class QueryBuilder {
     ], _orders, _limit, _offset);
   }
 
+  /// Correlated EXISTS using an explicit relation query and validated keys.
+  QueryBuilder whereHas(String localKey, QueryBuilder related, String foreignKey) {
+    _quote(localKey);
+    _quote(foreignKey);
+    if (!identical(session, related.session)) {
+      throw ArgumentError('Relation filter must use the same session.');
+    }
+    if (related._columns.isNotEmpty || related._orders.isNotEmpty ||
+        related._limit != null || related._offset != null) {
+      throw ArgumentError('Relation filter accepts predicates only.');
+    }
+    return QueryBuilder._(session, tableName, _columns, [
+      ..._filters,
+      (column: localKey, comparison: Comparison.equal,
+          value: _RelatedFilter(related, foreignKey), inList: false),
+    ], _orders, _limit, _offset);
+  }
+
+  QueryBuilder whereBetween(String column, Object lower, Object upper) =>
+      where(column, lower, comparison: Comparison.greaterOrEqual)
+          .where(column, upper, comparison: Comparison.lessOrEqual);
+
   QueryBuilder orderBy(String column, {bool descending = false}) {
     _quote(column);
     return QueryBuilder._(session, tableName, _columns, _filters,
@@ -106,10 +140,22 @@ final class QueryBuilder {
         _limit, value);
   }
 
-  String _where(List<Object?> parameters) {
+  String _where(List<Object?> parameters, {String? qualifier, int depth = 0}) {
     if (_filters.isEmpty) return '';
     return ' WHERE ' + _filters.map((filter) {
-      final column = _quote(filter.column);
+      final value = filter.value;
+      final column = (qualifier == null ? '' : _quote(qualifier) + '.') + _quote(filter.column);
+      if (value is _RelatedFilter) {
+        final outer = qualifier ?? tableName;
+        var alias = 'laravel_related_' + depth.toString();
+        while (alias == outer) { alias = alias + '_x'; }
+        final child = value.query;
+        final childWhere = child._where(parameters, qualifier: alias, depth: depth + 1);
+        return 'EXISTS (SELECT 1 FROM ' + _quote(child.tableName) + ' AS ' + _quote(alias) +
+            ' WHERE ' + _quote(alias) + '.' + _quote(value.foreignKey) +
+            ' = ' + _quote(outer) + '.' + _quote(filter.column) +
+            (childWhere.isEmpty ? '' : ' AND ' + childWhere.substring(7)) + ')';
+      }
       if (filter.inList) {
         final values = filter.value as List<Object>;
         if (values.isEmpty) return '1 = 0';
@@ -171,6 +217,14 @@ final class QueryBuilder {
         'SELECT COUNT(*) AS total FROM ' + _quote(tableName) +
             _where(parameters), parameters));
     return result.rows.single['total'] as int;
+  }
+
+  /// Driver-native value (including decimal strings); use Casts explicitly.
+  Future<Object?> aggregate(Aggregate function, String column) async {
+    final parameters = <Object?>[];
+    final query = SqlQuery('SELECT ' + function.sql + '(' + _quote(column) +
+        ') AS value FROM ' + _quote(tableName) + _where(parameters), parameters);
+    return (await _run(query)).rows.single['value'];
   }
 
   Future<Page<Row>> paginate({int page = 1, int perPage = 25}) async {

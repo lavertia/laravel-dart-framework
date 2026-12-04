@@ -32,7 +32,7 @@ final class Blueprint {
   void text(String name, {bool nullable = false, bool unique = false}) =>
       _column(name, dialect == SqlDialect.mysql && unique ? 'VARCHAR(191)' : 'TEXT', nullable: nullable, unique: unique);
   void string(String name, {int length = 191, bool nullable = false, bool unique = false}) {
-    if (length < 1 || length > 191) throw ArgumentError('Portable string length must be 1–191.');
+    if (length < 1 || length > 255) throw ArgumentError('Portable string length must be 1–255.');
     _column(name, 'VARCHAR(' + length.toString() + ')', nullable: nullable, unique: unique);
   }
   void integer(String name, {bool nullable = false}) =>

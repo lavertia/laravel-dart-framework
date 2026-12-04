@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.6.0-dev.2
+
+- Add correlated whereHas, whereBetween, aggregates and explicit read-only joins.
+- Add storage casts, transactional model observers and nested batched relations.
+- Add no-overwrite Artisan generators for model and migration templates.
+- Phase 2C.3 verification pending.
+
 ## 0.6.0-dev.1
 
 - Add MySQL 8.4 driver, prepared parameter binding, pooling, MySQL SQL grammar, and same-transaction insert/read by unique key.

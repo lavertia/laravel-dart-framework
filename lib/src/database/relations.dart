@@ -195,3 +195,30 @@ final class BelongsToMany<P, C> implements Relation<P, List<C>> {
     ];
   }
 }
+
+
+typedef NestedRelated<P, C, R> = ({P model, List<Related<C, R>> related});
+
+/// Two-level batched eager loading. No child-by-child I/O, including when the
+/// same child is attached to multiple parents. Both relations use one session.
+Future<List<NestedRelated<P, C, R>>> loadNestedMany<P, C, R>(
+    DatabaseSession session, List<P> parents,
+    Relation<P, List<C>> first, Relation<C, R> second) async {
+  final outer = await loadRelation(session, parents, first);
+  final children = <C>[for (final item in outer) ...item.related];
+  final inner = await loadRelation(session, children, second);
+  var offset = 0;
+  final result = <NestedRelated<P, C, R>>[];
+  for (final item in outer) {
+    final end = offset + item.related.length;
+    result.add((model: item.model, related: List.unmodifiable(inner.sublist(offset, end))));
+    offset = end;
+  }
+  return List.unmodifiable(result);
+}
+
+extension NestedEagerLoading<P> on OrmQuery<P> {
+  Future<List<NestedRelated<P, C, R>>> withNestedMany<C, R>(
+      Relation<P, List<C>> first, Relation<C, R> second) async =>
+      loadNestedMany(session, await get(), first, second);
+}
