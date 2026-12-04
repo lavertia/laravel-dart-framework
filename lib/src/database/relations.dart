@@ -11,8 +11,10 @@ abstract interface class Relation<P, R> {
 typedef Related<P, R> = ({P model, R related});
 
 extension EagerLoading<P> on OrmQuery<P> {
-  Future<List<Related<P, R>>> withRelation<R>(DatabaseSession session,
-      Relation<P, R> relation) async {
+  Future<List<Related<P, R>>> withRelation<R>(
+    DatabaseSession session,
+    Relation<P, R> relation,
+  ) async {
     if (!identical(session, this.session)) {
       throw ArgumentError('Eager loading must use the same database session.');
     }
@@ -22,8 +24,11 @@ extension EagerLoading<P> on OrmQuery<P> {
 }
 
 /// Use the same connection or transaction for the parent and related queries.
-Future<List<Related<P, R>>> loadRelation<P, R>(DatabaseSession session,
-    List<P> parents, Relation<P, R> relation) async {
+Future<List<Related<P, R>>> loadRelation<P, R>(
+  DatabaseSession session,
+  List<P> parents,
+  Relation<P, R> relation,
+) async {
   final snapshot = List<P>.unmodifiable(parents);
   final related = await relation.load(session, snapshot);
   if (related.length != snapshot.length) {
@@ -51,19 +56,30 @@ Object _key(Object value) {
   return value;
 }
 
-Future<List<Row>> _fetch(QueryBuilder base, String column,
-    List<Object> keys, String order) async {
+Future<List<Row>> _fetch(
+  QueryBuilder base,
+  String column,
+  List<Object> keys,
+  String order,
+) async {
   const batchSize = 500;
   final result = <Row>[];
   for (var start = 0; start < keys.length; start += batchSize) {
-    final end = start + batchSize < keys.length ? start + batchSize : keys.length;
-    result.addAll(await base.whereIn(column, keys.sublist(start, end))
-        .orderBy(order).get());
+    final end = start + batchSize < keys.length
+        ? start + batchSize
+        : keys.length;
+    result.addAll(
+      await base.whereIn(column, keys.sublist(start, end)).orderBy(order).get(),
+    );
   }
   return result;
 }
 
-Map<Object, List<T>> _group<T>(List<Row> rows, String key, T Function(Row) decode) {
+Map<Object, List<T>> _group<T>(
+  List<Row> rows,
+  String key,
+  T Function(Row) decode,
+) {
   final grouped = <Object, List<T>>{};
   for (final row in rows) {
     final value = row[key];
@@ -94,10 +110,17 @@ final class HasMany<P, C> implements Relation<P, List<C>> {
 
   @override
   Future<List<List<C>>> load(DatabaseSession session, List<P> parents) async {
-    final rows = await _fetch(related.rows(session), foreignKey,
-        _keys(parents, parentKey), related.primaryKey);
+    final rows = await _fetch(
+      related.rows(session),
+      foreignKey,
+      _keys(parents, parentKey),
+      related.primaryKey,
+    );
     final grouped = _group(rows, foreignKey, related.decode);
-    return [for (final parent in parents) List<C>.unmodifiable(grouped[parentKey(parent)] ?? <C>[])];
+    return [
+      for (final parent in parents)
+        List<C>.unmodifiable(grouped[parentKey(parent)] ?? <C>[]),
+    ];
   }
 }
 
@@ -111,8 +134,12 @@ final class HasOne<P, C> implements Relation<P, C?> {
 
   @override
   Future<List<C?>> load(DatabaseSession session, List<P> parents) async {
-    final rows = await _fetch(related.rows(session), foreignKey,
-        _keys(parents, parentKey), related.primaryKey);
+    final rows = await _fetch(
+      related.rows(session),
+      foreignKey,
+      _keys(parents, parentKey),
+      related.primaryKey,
+    );
     final grouped = _unique(_group(rows, foreignKey, related.decode));
     return [for (final parent in parents) grouped[parentKey(parent)]];
   }
@@ -120,7 +147,7 @@ final class HasOne<P, C> implements Relation<P, C?> {
 
 final class BelongsTo<P, C> implements Relation<P, C?> {
   BelongsTo(this.related, {required this.foreignKey, String? ownerKey})
-      : ownerKey = ownerKey ?? related.primaryKey {
+    : ownerKey = ownerKey ?? related.primaryKey {
     quoteIdentifier(this.ownerKey);
   }
   final Model<C> related;
@@ -129,24 +156,34 @@ final class BelongsTo<P, C> implements Relation<P, C?> {
 
   @override
   Future<List<C?>> load(DatabaseSession session, List<P> parents) async {
-    final rows = await _fetch(related.rows(session), ownerKey,
-        _keys(parents, foreignKey), related.primaryKey);
+    final rows = await _fetch(
+      related.rows(session),
+      ownerKey,
+      _keys(parents, foreignKey),
+      related.primaryKey,
+    );
     final grouped = _unique(_group(rows, ownerKey, related.decode));
     return [for (final parent in parents) grouped[foreignKey(parent)]];
   }
 }
 
 final class BelongsToMany<P, C> implements Relation<P, List<C>> {
-  BelongsToMany(this.related, {
+  BelongsToMany(
+    this.related, {
     required this.parentKey,
     required this.pivotTable,
     required this.foreignPivotKey,
     required this.relatedPivotKey,
     String? ownerKey,
     Map<String, Object> pivotScope = const {},
-  })  : ownerKey = ownerKey ?? related.primaryKey,
-        pivotScope = Map.unmodifiable(pivotScope) {
-    for (final name in [pivotTable, foreignPivotKey, relatedPivotKey, this.ownerKey]) {
+  }) : ownerKey = ownerKey ?? related.primaryKey,
+       pivotScope = Map.unmodifiable(pivotScope) {
+    for (final name in [
+      pivotTable,
+      foreignPivotKey,
+      relatedPivotKey,
+      this.ownerKey,
+    ]) {
       quoteIdentifier(name);
     }
     if (foreignPivotKey == relatedPivotKey) {
@@ -167,13 +204,19 @@ final class BelongsToMany<P, C> implements Relation<P, List<C>> {
 
   @override
   Future<List<List<C>>> load(DatabaseSession session, List<P> parents) async {
-    var pivot = QueryBuilder(session, pivotTable)
-        .select([foreignPivotKey, relatedPivotKey]);
+    var pivot = QueryBuilder(
+      session,
+      pivotTable,
+    ).select([foreignPivotKey, relatedPivotKey]);
     for (final entry in pivotScope.entries) {
       pivot = pivot.where(entry.key, entry.value);
     }
-    final links = await _fetch(pivot, foreignPivotKey,
-        _keys(parents, parentKey), relatedPivotKey);
+    final links = await _fetch(
+      pivot,
+      foreignPivotKey,
+      _keys(parents, parentKey),
+      relatedPivotKey,
+    );
     final associations = <Object, Set<Object>>{};
     final allKeys = <Object>{};
     for (final link in links) {
@@ -183,8 +226,12 @@ final class BelongsToMany<P, C> implements Relation<P, List<C>> {
       (associations[_key(parent)] ??= {}).add(_key(child));
       allKeys.add(_key(child));
     }
-    final rows = await _fetch(related.rows(session), ownerKey,
-        allKeys.toList(growable: false), related.primaryKey);
+    final rows = await _fetch(
+      related.rows(session),
+      ownerKey,
+      allKeys.toList(growable: false),
+      related.primaryKey,
+    );
     final models = _unique(_group(rows, ownerKey, related.decode));
     return [
       for (final parent in parents)
@@ -196,14 +243,16 @@ final class BelongsToMany<P, C> implements Relation<P, List<C>> {
   }
 }
 
-
 typedef NestedRelated<P, C, R> = ({P model, List<Related<C, R>> related});
 
 /// Two-level batched eager loading. No child-by-child I/O, including when the
 /// same child is attached to multiple parents. Both relations use one session.
 Future<List<NestedRelated<P, C, R>>> loadNestedMany<P, C, R>(
-    DatabaseSession session, List<P> parents,
-    Relation<P, List<C>> first, Relation<C, R> second) async {
+  DatabaseSession session,
+  List<P> parents,
+  Relation<P, List<C>> first,
+  Relation<C, R> second,
+) async {
   final outer = await loadRelation(session, parents, first);
   final children = <C>[for (final item in outer) ...item.related];
   final inner = await loadRelation(session, children, second);
@@ -211,7 +260,10 @@ Future<List<NestedRelated<P, C, R>>> loadNestedMany<P, C, R>(
   final result = <NestedRelated<P, C, R>>[];
   for (final item in outer) {
     final end = offset + item.related.length;
-    result.add((model: item.model, related: List.unmodifiable(inner.sublist(offset, end))));
+    result.add((
+      model: item.model,
+      related: List.unmodifiable(inner.sublist(offset, end)),
+    ));
     offset = end;
   }
   return List.unmodifiable(result);
@@ -219,6 +271,7 @@ Future<List<NestedRelated<P, C, R>>> loadNestedMany<P, C, R>(
 
 extension NestedEagerLoading<P> on OrmQuery<P> {
   Future<List<NestedRelated<P, C, R>>> withNestedMany<C, R>(
-      Relation<P, List<C>> first, Relation<C, R> second) async =>
-      loadNestedMany(session, await get(), first, second);
+    Relation<P, List<C>> first,
+    Relation<C, R> second,
+  ) async => loadNestedMany(session, await get(), first, second);
 }

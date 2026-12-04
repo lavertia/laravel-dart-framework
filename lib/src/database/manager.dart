@@ -9,9 +9,10 @@ import 'query.dart';
 
 /// One manager per application/isolate. Factories are lazy.
 final class DatabaseManager {
-  DatabaseManager(Map<String, DatabaseConnection Function()> connections,
-      {this.defaultConnection = 'default'})
-      : _factories = Map.unmodifiable(connections) {
+  DatabaseManager(
+    Map<String, DatabaseConnection Function()> connections, {
+    this.defaultConnection = 'default',
+  }) : _factories = Map.unmodifiable(connections) {
     if (!_factories.containsKey(defaultConnection)) {
       throw ArgumentError('Default database connection is not configured.');
     }

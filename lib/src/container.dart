@@ -11,8 +11,9 @@ final class Container {
   }
 
   void singleton<T extends Object>(T Function(Container) factory) {
-    _register<T>((container) =>
-        _instances.putIfAbsent(T, () => factory(container)) as T);
+    _register<T>(
+      (container) => _instances.putIfAbsent(T, () => factory(container)) as T,
+    );
   }
 
   void instance<T extends Object>(T value) {

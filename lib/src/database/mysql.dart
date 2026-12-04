@@ -9,24 +9,37 @@ import 'connection.dart';
 
 final class MysqlConfig {
   MysqlConfig({
-    required this.host, required this.database,
-    required this.username, required this.password,
-    this.port = 3306, this.poolSize = 10, this.tls = true,
+    required this.host,
+    required this.database,
+    required this.username,
+    required this.password,
+    this.port = 3306,
+    this.poolSize = 10,
+    this.tls = true,
     this.caFile,
   }) {
-    if (host.isEmpty || database.isEmpty || username.isEmpty ||
-        port < 1 || port > 65535 || poolSize < 1 || poolSize > 100) {
+    if (host.isEmpty ||
+        database.isEmpty ||
+        username.isEmpty ||
+        port < 1 ||
+        port > 65535 ||
+        poolSize < 1 ||
+        poolSize > 100) {
       throw const FormatException('Invalid MySQL configuration.');
     }
     if (!tls && !['127.0.0.1', '::1', 'localhost'].contains(host)) {
-      throw const FormatException('MySQL TLS may be disabled only for loopback.');
+      throw const FormatException(
+        'MySQL TLS may be disabled only for loopback.',
+      );
     }
   }
 
   factory MysqlConfig.fromEnvironment(Environment env) {
     final ssl = env.string('DB_SSL_MODE', fallback: 'verify-full');
     if (ssl != 'verify-full' && ssl != 'disable') {
-      throw const FormatException('Use verify-full or disable for DB_SSL_MODE.');
+      throw const FormatException(
+        'Use verify-full or disable for DB_SSL_MODE.',
+      );
     }
     return MysqlConfig(
       host: env.string('DB_HOST', fallback: '127.0.0.1'),
@@ -51,24 +64,33 @@ final class MysqlFailure implements Exception {
   const MysqlFailure(this.code);
   final int? code;
   @override
-  String toString() => 'MySQL operation failed (code: ' + (code?.toString() ?? 'unknown') + ').';
+  String toString() =>
+      'MySQL operation failed (code: ' + (code?.toString() ?? 'unknown') + ').';
 }
 
-final class MysqlConnection implements NonTransactionalMigrationConnection, DialectAwareSession {
+final class MysqlConnection
+    implements NonTransactionalMigrationConnection, DialectAwareSession {
   MysqlConnection(MysqlConfig config)
-      : _pool = mysql.MySQLConnectionPool(
-          host: config.host, port: config.port, databaseName: config.database,
-          userName: config.username, password: config.password,
-          maxConnections: config.poolSize, secure: config.tls,
-          collation: 'utf8mb4_bin', timeoutMs: 10000,
-          timeZone: '+00:00', allowPublicKeyRetrieval: false,
-          securityContext: _context(config.caFile),
-          onBadCertificate: (_) => false,
-        );
+    : _pool = mysql.MySQLConnectionPool(
+        host: config.host,
+        port: config.port,
+        databaseName: config.database,
+        userName: config.username,
+        password: config.password,
+        maxConnections: config.poolSize,
+        secure: config.tls,
+        collation: 'utf8mb4_bin',
+        timeoutMs: 10000,
+        timeZone: '+00:00',
+        allowPublicKeyRetrieval: false,
+        securityContext: _context(config.caFile),
+        onBadCertificate: (_) => false,
+      );
 
   static SecurityContext? _context(String? caFile) {
     if (caFile == null || caFile.isEmpty) return null;
-    return SecurityContext(withTrustedRoots: true)..setTrustedCertificates(caFile);
+    return SecurityContext(withTrustedRoots: true)
+      ..setTrustedCertificates(caFile);
   }
 
   final mysql.MySQLConnectionPool _pool;
@@ -82,14 +104,21 @@ final class MysqlConnection implements NonTransactionalMigrationConnection, Dial
   void _guard() {
     if (_closing) throw StateError('MySQL connection is closed.');
     if (Zone.current[_sessionKey] == true) {
-      throw StateError('Use the pinned database session, not the root connection.');
+      throw StateError(
+        'Use the pinned database session, not the root connection.',
+      );
     }
   }
 
   @override
-  Future<QueryResult> execute(String sql, {List<Object?> parameters = const []}) async {
+  Future<QueryResult> execute(
+    String sql, {
+    List<Object?> parameters = const [],
+  }) async {
     _guard();
-    return await _pool.withConnection((conn) => _execute(conn, sql, parameters));
+    return await _pool.withConnection(
+      (conn) => _execute(conn, sql, parameters),
+    );
   }
 
   @override
@@ -98,7 +127,10 @@ final class MysqlConnection implements NonTransactionalMigrationConnection, Dial
     return _pool.transactional((conn) async {
       final tx = _MysqlSession(conn, migration: false);
       try {
-        return await runZoned(() => action(tx), zoneValues: {_sessionKey: true});
+        return await runZoned(
+          () => action(tx),
+          zoneValues: {_sessionKey: true},
+        );
       } finally {
         tx.active = false;
       }
@@ -106,21 +138,34 @@ final class MysqlConnection implements NonTransactionalMigrationConnection, Dial
   }
 
   @override
-  Future<T> migrationSession<T>(Future<T> Function(DatabaseSession) action) async {
+  Future<T> migrationSession<T>(
+    Future<T> Function(DatabaseSession) action,
+  ) async {
     _guard();
     return await _pool.withConnection((conn) async {
       const key = "SHA2(CONCAT('lavertia-migrations:', DATABASE()), 256)";
-      final locked = await _execute(conn, 'SELECT GET_LOCK(' + key + ', 15) AS acquired', []);
+      final locked = await _execute(
+        conn,
+        'SELECT GET_LOCK(' + key + ', 15) AS acquired',
+        [],
+      );
       if (locked.rows.single['acquired'] != 1) {
         throw StateError('Could not acquire MySQL migration lock.');
       }
       final session = _MysqlSession(conn, migration: true);
       try {
-        return await runZoned(() => action(session), zoneValues: {_sessionKey: true});
+        return await runZoned(
+          () => action(session),
+          zoneValues: {_sessionKey: true},
+        );
       } finally {
         session.active = false;
         try {
-          final released = await _execute(conn, 'SELECT RELEASE_LOCK(' + key + ') AS released', []);
+          final released = await _execute(
+            conn,
+            'SELECT RELEASE_LOCK(' + key + ') AS released',
+            [],
+          );
           if (released.rows.single['released'] != 1) {
             throw StateError('MySQL migration lock was not released.');
           }
@@ -153,13 +198,21 @@ final class _MysqlSession implements DialectAwareSession {
   SqlDialect get dialect => SqlDialect.mysql;
 
   @override
-  Future<QueryResult> execute(String sql, {List<Object?> parameters = const []}) async {
+  Future<QueryResult> execute(
+    String sql, {
+    List<Object?> parameters = const [],
+  }) async {
     if (!active) throw StateError('Pinned MySQL session has expired.');
     // Conservative guard for trusted application SQL; DDL is allowed only in
     // migrations/root. The transaction API does not accept multi-statements.
-    if (!migration && !RegExp(r'^(SELECT|INSERT|UPDATE|DELETE)\b', caseSensitive: false)
-        .hasMatch(sql.trimLeft())) {
-      throw ArgumentError('MySQL transactions accept SELECT/INSERT/UPDATE/DELETE only.');
+    if (!migration &&
+        !RegExp(
+          r'^(SELECT|INSERT|UPDATE|DELETE)\b',
+          caseSensitive: false,
+        ).hasMatch(sql.trimLeft())) {
+      throw ArgumentError(
+        'MySQL transactions accept SELECT/INSERT/UPDATE/DELETE only.',
+      );
     }
     return _execute(_connection, sql, parameters, prepared: !migration);
   }
@@ -183,14 +236,20 @@ Object? _normalize(Object? value) {
   return value;
 }
 
-Future<QueryResult> _execute(mysql.MySQLConnection conn, String sql,
-    List<Object?> values, {bool prepared = false}) async {
+Future<QueryResult> _execute(
+  mysql.MySQLConnection conn,
+  String sql,
+  List<Object?> values, {
+  bool prepared = false,
+}) async {
   try {
     mysql.IResultSet result;
     if (values.isNotEmpty || prepared) {
       final stmt = await conn.prepare(sql);
       try {
-        result = await stmt.execute(values.map(_binding).toList(growable: false));
+        result = await stmt.execute(
+          values.map(_binding).toList(growable: false),
+        );
         return _result(result);
       } finally {
         await stmt.deallocate();
@@ -208,7 +267,11 @@ Future<QueryResult> _execute(mysql.MySQLConnection conn, String sql,
 QueryResult _result(mysql.IResultSet result) {
   final id = _normalize(result.lastInsertID);
   return QueryResult(
-    result.rows.map((row) => row.typedAssoc().map((key, value) => MapEntry(key, _normalize(value)))),
+    result.rows.map(
+      (row) => row.typedAssoc().map(
+        (key, value) => MapEntry(key, _normalize(value)),
+      ),
+    ),
     result.affectedRows.toInt(),
     lastInsertId: id is int && id > 0 ? id : null,
   );

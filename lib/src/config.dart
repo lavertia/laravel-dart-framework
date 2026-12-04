@@ -2,8 +2,7 @@ import 'dart:io';
 
 /// Immutable configuration inputs. Process variables override .env values.
 final class Environment {
-  Environment(Map<String, String> values)
-      : _values = Map.unmodifiable(values);
+  Environment(Map<String, String> values) : _values = Map.unmodifiable(values);
 
   final Map<String, String> _values;
 
@@ -38,8 +37,9 @@ final class Environment {
       }
       final key = line.substring(0, equals).trim();
       if (!keyPattern.hasMatch(key) || values.containsKey(key)) {
-        throw FormatException('Invalid or duplicate environment key on line ' +
-            (i + 1).toString());
+        throw FormatException(
+          'Invalid or duplicate environment key on line ' + (i + 1).toString(),
+        );
       }
       var value = line.substring(equals + 1).trim();
       if (value.startsWith('"') || value.startsWith("'")) {
@@ -47,8 +47,9 @@ final class Environment {
         if (value.length < 2 ||
             !value.endsWith(quote) ||
             value.substring(1, value.length - 1).contains(quote)) {
-          throw FormatException('Invalid quoted value on line ' +
-              (i + 1).toString());
+          throw FormatException(
+            'Invalid quoted value on line ' + (i + 1).toString(),
+          );
         }
         value = value.substring(1, value.length - 1);
       }
@@ -95,13 +96,12 @@ final class AppConfig {
   }
 
   factory AppConfig.fromEnvironment(Environment env) => AppConfig(
-        name: env.string('APP_NAME', fallback: 'Laravel Dart'),
-        environment: env.string('APP_ENV', fallback: 'local'),
-        host: env.string('HOST', fallback: '127.0.0.1'),
-        port: env.integer('PORT', fallback: 8080),
-        maxJsonBodyBytes:
-            env.integer('MAX_JSON_BODY_BYTES', fallback: 1048576),
-      );
+    name: env.string('APP_NAME', fallback: 'Laravel Dart'),
+    environment: env.string('APP_ENV', fallback: 'local'),
+    host: env.string('HOST', fallback: '127.0.0.1'),
+    port: env.integer('PORT', fallback: 8080),
+    maxJsonBodyBytes: env.integer('MAX_JSON_BODY_BYTES', fallback: 1048576),
+  );
 
   final String name;
   final String environment;

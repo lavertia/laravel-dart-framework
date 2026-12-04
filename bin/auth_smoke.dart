@@ -12,7 +12,11 @@ Future<void> main() async {
     await Migrator(db, [const CreateAuthTokens()]).migrate();
     final tokens = TokenService(SqlTokenStore(db));
     final token = await tokens.issue('native-smoke', ['profile:read']);
-    if ((await tokens.authenticate(token.plaintext, activeSubject: (_) => true))?.can('profile:read') != true) {
+    if ((await tokens.authenticate(
+          token.plaintext,
+          activeSubject: (_) => true,
+        ))?.can('profile:read') !=
+        true) {
       throw StateError('Native token verification failed.');
     }
     print('Native authentication smoke passed.');

@@ -19,16 +19,21 @@ abstract final class CacheRules {
     if (!_key.hasMatch(value)) throw ArgumentError('Invalid cache key.');
     return value;
   }
+
   static String namespace(String value) {
-    if (!_namespace.hasMatch(value)) throw ArgumentError('Invalid cache namespace.');
+    if (!_namespace.hasMatch(value))
+      throw ArgumentError('Invalid cache namespace.');
     return value;
   }
+
   static int valueBytes(String value) {
-    if (value.length > maxValueBytes) throw ArgumentError('Cache value too large.');
+    if (value.length > maxValueBytes)
+      throw ArgumentError('Cache value too large.');
     final bytes = utf8.encode(value).length;
     if (bytes > maxValueBytes) throw ArgumentError('Cache value too large.');
     return bytes;
   }
+
   static int ttlMs(Duration ttl) {
     final ms = ttl.inMilliseconds;
     if (ms < 1 || ms > const Duration(days: 30).inMilliseconds) {

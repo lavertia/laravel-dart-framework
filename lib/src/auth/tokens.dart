@@ -14,7 +14,7 @@ enum CredentialKind { bearer, session }
 
 final class AuthPrincipal {
   AuthPrincipal(this.subject, Iterable<String> abilities)
-      : abilities = Set.unmodifiable(abilities);
+    : abilities = Set.unmodifiable(abilities);
   final String subject;
   final Set<String> abilities;
 
@@ -22,10 +22,14 @@ final class AuthPrincipal {
 }
 
 final class TokenGrant {
-  TokenGrant({required this.digest, required this.subject,
-      required Iterable<String> abilities, required this.expiresAtMs,
-      required this.createdAtMs, this.revokedAtMs})
-      : abilities = Set.unmodifiable(abilities);
+  TokenGrant({
+    required this.digest,
+    required this.subject,
+    required Iterable<String> abilities,
+    required this.expiresAtMs,
+    required this.createdAtMs,
+    this.revokedAtMs,
+  }) : abilities = Set.unmodifiable(abilities);
 
   final String digest, subject;
   final Set<String> abilities;
@@ -57,8 +61,10 @@ final class CreateAuthTokens extends Migration {
       t.bigInteger('expires_at_ms');
       t.bigInteger('revoked_at_ms', nullable: true);
     });
-    await Schema(tx).index('auth_tokens_subject_idx', 'auth_tokens', ['subject']);
-    await Schema(tx).index('auth_tokens_expiry_idx', 'auth_tokens', ['expires_at_ms']);
+    await Schema(tx)
+        .index('auth_tokens_subject_idx', 'auth_tokens', ['subject']);
+    await Schema(tx)
+        .index('auth_tokens_expiry_idx', 'auth_tokens', ['expires_at_ms']);
   }
 
   @override
@@ -69,7 +75,10 @@ final class SqlTokenStore implements TokenStore {
   const SqlTokenStore(this.session, {this.kind = CredentialKind.bearer});
   final CredentialKind kind;
   final DatabaseSession session;
-  QueryBuilder get _tokens => QueryBuilder(session, kind == CredentialKind.bearer ? 'auth_tokens' : 'auth_sessions');
+  QueryBuilder get _tokens => QueryBuilder(
+    session,
+    kind == CredentialKind.bearer ? 'auth_tokens' : 'auth_sessions',
+  );
 
   @override
   Future<void> put(TokenGrant grant) async {
@@ -103,17 +112,21 @@ final class SqlTokenStore implements TokenStore {
 
   @override
   Future<bool> revoke(String digest, int nowMs) async =>
-      await _tokens.where('digest', digest).where('revoked_at_ms', null)
-          .update({'revoked_at_ms': nowMs}) == 1;
+      await _tokens.where('digest', digest).where('revoked_at_ms', null).update(
+        {'revoked_at_ms': nowMs},
+      ) ==
+      1;
 
   @override
-  Future<int> revokeSubject(String subject, int nowMs) =>
-      _tokens.where('subject', subject).where('revoked_at_ms', null)
-          .update({'revoked_at_ms': nowMs});
+  Future<int> revokeSubject(String subject, int nowMs) => _tokens
+      .where('subject', subject)
+      .where('revoked_at_ms', null)
+      .update({'revoked_at_ms': nowMs});
 }
 
 final class IssuedToken {
   const IssuedToken(this.plaintext, this.expiresAt);
+
   /// Return once to the authenticated caller. Never log, persist or include
   /// in diagnostic toString output.
   final String plaintext;
@@ -123,7 +136,11 @@ final class IssuedToken {
 typedef SubjectValidator = FutureOr<bool> Function(String subject);
 
 final class TokenService {
-  TokenService(this.store, {this.kind = CredentialKind.bearer, DateTime Function()? clock}) : _clock = clock ?? DateTime.now;
+  TokenService(
+    this.store, {
+    this.kind = CredentialKind.bearer,
+    DateTime Function()? clock,
+  }) : _clock = clock ?? DateTime.now;
   final TokenStore store;
   final CredentialKind kind;
   final DateTime Function() _clock;
@@ -134,34 +151,56 @@ final class TokenService {
   static final _abilityPattern = RegExp(r'^[a-z][a-z0-9:._-]{0,63}$');
 
   /// Caller MUST authenticate and authorize issuance first.
-  Future<IssuedToken> issue(String subject, Iterable<String> abilities,
-      {Duration ttl = const Duration(hours: 8)}) async {
-    if (!_subjectPattern.hasMatch(subject)) throw ArgumentError('Invalid subject ID.');
+  Future<IssuedToken> issue(
+    String subject,
+    Iterable<String> abilities, {
+    Duration ttl = const Duration(hours: 8),
+  }) async {
+    if (!_subjectPattern.hasMatch(subject))
+      throw ArgumentError('Invalid subject ID.');
     final set = abilities.toSet();
-    if (set.length > 64 || set.any((value) => !_abilityPattern.hasMatch(value))) {
+    if (set.length > 64 ||
+        set.any((value) => !_abilityPattern.hasMatch(value))) {
       throw ArgumentError('Invalid token abilities.');
     }
     if (ttl < const Duration(seconds: 1) || ttl > const Duration(days: 90)) {
-      throw ArgumentError('Token lifetime must be between one second and 90 days.');
+      throw ArgumentError(
+        'Token lifetime must be between one second and 90 days.',
+      );
     }
     final raw = _prefix + base64Url.encode(secureBytes(32)).replaceAll('=', '');
     final now = _clock().toUtc();
     final expires = now.add(ttl);
-    await store.put(TokenGrant(digest: await _digest(raw), subject: subject,
-        abilities: set, createdAtMs: now.millisecondsSinceEpoch,
-        expiresAtMs: expires.millisecondsSinceEpoch));
+    await store.put(
+      TokenGrant(
+        digest: await _digest(raw),
+        subject: subject,
+        abilities: set,
+        createdAtMs: now.millisecondsSinceEpoch,
+        expiresAtMs: expires.millisecondsSinceEpoch,
+      ),
+    );
     return IssuedToken(raw, expires);
   }
 
-  Future<AuthPrincipal?> authenticate(String raw, {required SubjectValidator activeSubject}) async {
+  Future<AuthPrincipal?> authenticate(
+    String raw, {
+    required SubjectValidator activeSubject,
+  }) async {
     if (!_tokenPattern.hasMatch(raw)) return null;
     final digest = await _digest(raw);
     final token = await store.find(digest);
     final now = _clock().millisecondsSinceEpoch;
-    if (token == null || token.revokedAtMs != null || token.expiresAtMs <= now ||
-        token.createdAtMs > now || token.digest != digest) return null;
-    if (!_subjectPattern.hasMatch(token.subject) || token.abilities.length > 64 ||
-        token.abilities.any((ability) => !_abilityPattern.hasMatch(ability))) return null;
+    if (token == null ||
+        token.revokedAtMs != null ||
+        token.expiresAtMs <= now ||
+        token.createdAtMs > now ||
+        token.digest != digest)
+      return null;
+    if (!_subjectPattern.hasMatch(token.subject) ||
+        token.abilities.length > 64 ||
+        token.abilities.any((ability) => !_abilityPattern.hasMatch(ability)))
+      return null;
     if (!await activeSubject(token.subject)) return null;
     return AuthPrincipal(token.subject, token.abilities);
   }
@@ -172,7 +211,8 @@ final class TokenService {
   }
 
   Future<int> revokeSubject(String subject) {
-    if (!_subjectPattern.hasMatch(subject)) throw ArgumentError('Invalid subject ID.');
+    if (!_subjectPattern.hasMatch(subject))
+      throw ArgumentError('Invalid subject ID.');
     return store.revokeSubject(subject, _clock().millisecondsSinceEpoch);
   }
 }
@@ -198,11 +238,12 @@ final class CreateAuthSessions extends Migration {
       t.bigInteger('expires_at_ms');
       t.bigInteger('revoked_at_ms', nullable: true);
     });
-    await Schema(tx).index('auth_sessions_subject_idx', 'auth_sessions', ['subject']);
-    await Schema(tx).index('auth_sessions_expiry_idx', 'auth_sessions', ['expires_at_ms']);
+    await Schema(tx)
+        .index('auth_sessions_subject_idx', 'auth_sessions', ['subject']);
+    await Schema(tx)
+        .index('auth_sessions_expiry_idx', 'auth_sessions', ['expires_at_ms']);
   }
 
   @override
   Future<void> down(DatabaseSession tx) => Schema(tx).drop('auth_sessions');
 }
-

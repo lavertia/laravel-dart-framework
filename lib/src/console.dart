@@ -3,14 +3,14 @@ import 'dart:io';
 
 import 'application.dart';
 
-const frameworkVersion = '0.13.0-dev.1';
+const frameworkVersion = '0.14.0-dev.1';
 
 typedef ConsoleWriter = void Function(String message);
 typedef CommandHandler = FutureOr<int> Function(CommandContext context);
 
 final class CommandContext {
   CommandContext(this.app, List<String> arguments, this.write, this.error)
-      : arguments = List.unmodifiable(arguments);
+    : arguments = List.unmodifiable(arguments);
 
   final Application app;
   final List<String> arguments;
@@ -26,12 +26,13 @@ final class ConsoleCommand {
 }
 
 final class Console {
-  Console(this.app, {
+  Console(
+    this.app, {
     List<ConsoleCommand> commands = const [],
     ConsoleWriter? write,
     ConsoleWriter? error,
-  })  : _write = write ?? stdout.writeln,
-        _error = error ?? stderr.writeln {
+  }) : _write = write ?? stdout.writeln,
+       _error = error ?? stderr.writeln {
     for (final command in commands) {
       if (!RegExp(r'^[a-z][a-z0-9:_-]*$').hasMatch(command.name) ||
           _builtins.containsKey(command.name) ||
@@ -90,7 +91,9 @@ final class Console {
           if (command == null) return _usageError('Unknown command: ' + name);
           try {
             await app.boot();
-            return await command.handle(CommandContext(app, rest, _write, _error));
+            return await command.handle(
+              CommandContext(app, rest, _write, _error),
+            );
           } finally {
             await app.shutdown();
           }
@@ -116,8 +119,9 @@ final class Console {
 
     try {
       final server = await app.serve();
-      _write('Listening on ' + server.address.address + ':' +
-          server.port.toString());
+      _write(
+        'Listening on ' + server.address.address + ':' + server.port.toString(),
+      );
       subscriptions.add(ProcessSignal.sigint.watch().listen(stop));
       if (!Platform.isWindows) {
         subscriptions.add(ProcessSignal.sigterm.watch().listen(stop));
@@ -128,7 +132,7 @@ final class Console {
       for (final subscription in subscriptions) {
         await subscription.cancel();
       }
-      await app.shutdown(force: true);
+      await app.shutdown();
     }
   }
 }

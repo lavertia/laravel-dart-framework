@@ -7,8 +7,12 @@ import 'contract.dart';
 /// Lua makes ownership transitions atomic on one Redis primary. No cluster
 /// or replication durability claim; configure dedicated persistence/noeviction.
 final class RedisQueueStore implements QueueStore {
-  RedisQueueStore(this.client, {String queue = 'default', DateTime Function()? clock})
-      : queue = QueueRules.name(queue), _clock = clock ?? DateTime.now;
+  RedisQueueStore(
+    this.client, {
+    String queue = 'default',
+    DateTime Function()? clock,
+  }) : queue = QueueRules.name(queue),
+       _clock = clock ?? DateTime.now;
   final RedisClient client;
   final String queue;
   final DateTime Function() _clock;
@@ -17,15 +21,22 @@ final class RedisQueueStore implements QueueStore {
     final p = client.config.namespace + ':queue:' + queue + ':';
     return [p + 'records', p + 'due', p + 'terminal', p + 'failed'];
   }
+
   Future<Object?> _eval(String script, List<Object> args) =>
       client.execute(['EVAL', script, 4, ..._keys, ...args]);
   JobRecord _record(Object? raw) {
     final row = jsonDecode(raw as String) as Map;
-    return JobRecord(id: row['id'] as String, name: row['name'] as String,
-      encoded: row['payload'] as String, state: JobState.values.byName(row['state'] as String),
-      attempts: row['attempts'] as int, maxAttempts: row['maxAttempts'] as int,
-      availableAtMs: row['available'] as int, finishedAtMs: row['finished'] as int?,
-      reason: row['reason'] as String?);
+    return JobRecord(
+      id: row['id'] as String,
+      name: row['name'] as String,
+      encoded: row['payload'] as String,
+      state: JobState.values.byName(row['state'] as String),
+      attempts: row['attempts'] as int,
+      maxAttempts: row['maxAttempts'] as int,
+      availableAtMs: row['available'] as int,
+      finishedAtMs: row['finished'] as int?,
+      reason: row['reason'] as String?,
+    );
   }
 
   static const _dispatch = '''
@@ -38,8 +49,15 @@ return 1
   @override
   Future<bool> dispatch(Job job, {Duration delay = Duration.zero}) async {
     final available = _now + QueueRules.delay(delay);
-    final record = jsonEncode({'id': job.id, 'name': job.name, 'payload': job.encoded,
-      'state': 'pending', 'attempts': 0, 'maxAttempts': job.maxAttempts, 'available': available});
+    final record = jsonEncode({
+      'id': job.id,
+      'name': job.name,
+      'payload': job.encoded,
+      'state': 'pending',
+      'attempts': 0,
+      'maxAttempts': job.maxAttempts,
+      'available': available,
+    });
     return await _eval(_dispatch, [job.id, record, available]) == 1;
   }
 
@@ -113,16 +131,42 @@ redis.call('HSET', KEYS[1], id, cjson.encode(j))
 return 1
 ''';
 
-  Future<bool> _change(JobLease lease, String op, [String value = '', int delay = 0, bool permanent = false]) async =>
-      await _eval(_transition, [QueueRules.id(lease.record.id), lease.token, _now, op, value, delay, permanent ? '1' : '0']) == 1;
+  Future<bool> _change(
+    JobLease lease,
+    String op, [
+    String value = '',
+    int delay = 0,
+    bool permanent = false,
+  ]) async =>
+      await _eval(_transition, [
+        QueueRules.id(lease.record.id),
+        lease.token,
+        _now,
+        op,
+        value,
+        delay,
+        permanent ? '1' : '0',
+      ]) ==
+      1;
 
   @override
   Future<bool> complete(JobLease lease) => _change(lease, 'complete');
   @override
-  Future<bool> fail(JobLease lease, String reason, {Duration retryDelay = Duration.zero, bool permanent = false}) =>
-      _change(lease, 'fail', QueueRules.reason(reason), QueueRules.delay(retryDelay), permanent);
+  Future<bool> fail(
+    JobLease lease,
+    String reason, {
+    Duration retryDelay = Duration.zero,
+    bool permanent = false,
+  }) => _change(
+    lease,
+    'fail',
+    QueueRules.reason(reason),
+    QueueRules.delay(retryDelay),
+    permanent,
+  );
   @override
-  Future<bool> checkpoint(JobLease lease, Map<String, Object?> data) => _change(lease, 'checkpoint', QueueRules.payload(data));
+  Future<bool> checkpoint(JobLease lease, Map<String, Object?> data) =>
+      _change(lease, 'checkpoint', QueueRules.payload(data));
   @override
   Future<JobRecord?> inspect(String id) async {
     final raw = await client.execute(['HGET', _keys.first, QueueRules.id(id)]);
@@ -140,7 +184,9 @@ return result
 ''';
   @override
   Future<List<JobRecord>> failed({int limit = 100}) async =>
-      ((await _eval(_listFailed, [QueueRules.limit(limit)])) as List).map(_record).toList(growable: false);
+      ((await _eval(_listFailed, [QueueRules.limit(limit)])) as List)
+          .map(_record)
+          .toList(growable: false);
 
   static const _retry = '''
 local raw = redis.call('HGET', KEYS[1], ARGV[1])
@@ -156,7 +202,8 @@ redis.call('ZADD', KEYS[2], j.available, ARGV[1])
 return 1
 ''';
   @override
-  Future<bool> retry(String id) async => await _eval(_retry, [QueueRules.id(id), _now]) == 1;
+  Future<bool> retry(String id) async =>
+      await _eval(_retry, [QueueRules.id(id), _now]) == 1;
 
   static const _prune = '''
 local ids = redis.call('ZRANGEBYSCORE', KEYS[3], '-inf', ARGV[1], 'LIMIT', 0, ARGV[2])
@@ -168,8 +215,10 @@ end
 return #ids
 ''';
   @override
-  Future<int> prune(DateTime before, {int limit = 100}) async =>
-      (await _eval(_prune, [before.millisecondsSinceEpoch, QueueRules.limit(limit)])) as int;
+  Future<int> prune(DateTime before, {int limit = 100}) async => (await _eval(
+    _prune,
+    [before.millisecondsSinceEpoch, QueueRules.limit(limit)],
+  )) as int;
   @override
   Future<void> close() => client.close();
 }

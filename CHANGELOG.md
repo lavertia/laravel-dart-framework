@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.14.0-dev.1 — Phase 6 and Inertia
+
+- Add AOT worker supervisor, fail-fast worker lifecycle, bounded graceful drain, loopback Prometheus/readiness/liveness endpoints and native signal regressions.
+- Extend Inertia v3 with request-scoped lazy/shared/optional/always/deferred/once props, merge/reset metadata, error bags, flash, history flags and safe asset handling.
+- Correct unsupported WebSocket shutdown/busy codes and add real socket regressions.
+- Add reproducible Dart/Go/Rust/PHP microbenchmarks with server CPU/RSS sampling, lockfile enforcement, Pub advisory scans, macOS Intel/Apple Silicon CI and deployment review.
+- Format the Dart source and enforce formatting in CI.
+
 ## 0.13.0-dev.1
 
 - Phase 6A: bounded HTTP admission, absolute JSON read deadline, generated request IDs, sanitized optional request events, per-isolate metrics and loopback benchmark harness. [CI passed](https://github.com/lavertia/laravel-dart-framework/actions/runs/47304890754): 87 tests and native bundle/500-request loopback benchmark smoke, zero request errors.

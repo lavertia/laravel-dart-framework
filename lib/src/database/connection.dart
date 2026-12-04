@@ -2,7 +2,9 @@ typedef Row = Map<String, Object?>;
 
 final class QueryResult {
   QueryResult(Iterable<Row> rows, this.affectedRows, {this.lastInsertId})
-      : rows = List.unmodifiable(rows.map((row) => Map<String, Object?>.unmodifiable(row)));
+    : rows = List.unmodifiable(
+        rows.map((row) => Map<String, Object?>.unmodifiable(row)),
+      );
   final List<Row> rows;
   final int affectedRows;
   final int? lastInsertId;
@@ -11,7 +13,10 @@ final class QueryResult {
 /// SQL is trusted application code; all external values belong in parameters.
 /// Use the session dialect's positional placeholders for raw SQL.
 abstract interface class DatabaseSession {
-  Future<QueryResult> execute(String sql, {List<Object?> parameters = const []});
+  Future<QueryResult> execute(
+    String sql, {
+    List<Object?> parameters = const [],
+  });
 }
 
 abstract interface class DatabaseConnection implements DatabaseSession {

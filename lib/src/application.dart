@@ -17,13 +17,12 @@ final class Application {
     AppConfig? config,
     int? maxJsonBodyBytes,
     HttpRuntime? runtime,
-  })  : config = config ?? AppConfig(),
-        runtime = runtime ?? HttpRuntime(),
-        _middleware = List.unmodifiable(middleware),
-        _providers = List.unmodifiable(providers),
-        _maxJsonBodyBytes = maxJsonBodyBytes ??
-            config?.maxJsonBodyBytes ??
-            1048576 {
+  }) : config = config ?? AppConfig(),
+       runtime = runtime ?? HttpRuntime(),
+       _middleware = List.unmodifiable(middleware),
+       _providers = List.unmodifiable(providers),
+       _maxJsonBodyBytes =
+           maxJsonBodyBytes ?? config?.maxJsonBodyBytes ?? 1048576 {
     if (_maxJsonBodyBytes <= 0) {
       throw ArgumentError.value(_maxJsonBodyBytes, 'maxJsonBodyBytes');
     }
@@ -52,6 +51,12 @@ final class Application {
   HttpServer? _server;
   bool _closing = false;
   bool _failed = false;
+  final Set<Future<void>> _requests = {};
+  final Set<WebSocket> _sockets = {};
+  final Set<Future<void>> _socketHandlers = {};
+
+  /// False while starting, draining, or after a failure.
+  bool get isReady => _server != null && !_closing && !_failed;
 
   List<({String method, String path})> get routes => _router.routes;
 
@@ -108,20 +113,32 @@ final class Application {
     bool shared = false,
   }) {
     if (_closing || _failed || _serveFuture != null) {
-      return Future.error(StateError('Application cannot start another server.'));
+      return Future.error(
+        StateError('Application cannot start another server.'),
+      );
     }
     return _serveFuture = _startServer(address, port, shared);
   }
 
   Future<HttpServer> _startServer(
-      InternetAddress? address, int? port, bool shared) async {
+    InternetAddress? address,
+    int? port,
+    bool shared,
+  ) async {
     await boot();
     try {
       final server = await HttpServer.bind(
-          address ?? config.address, port ?? config.port, shared: shared);
+        address ?? config.address,
+        port ?? config.port,
+        shared: shared,
+      );
       _server = server;
       server.serverHeader = null;
-      server.listen((request) => unawaited(_handle(request)));
+      server.listen((request) {
+        final task = _handle(request);
+        _requests.add(task);
+        unawaited(task.whenComplete(() => _requests.remove(task)));
+      });
       return server;
     } catch (_) {
       _failed = true;
@@ -130,29 +147,82 @@ final class Application {
     }
   }
 
-  /// Stop accepting requests and close providers in reverse boot order.
+  /// Stop accepting requests, drain accepted requests and WebSockets, then
+  /// close providers in reverse boot order. The deadline includes provider
+  /// cleanup. A timeout force-closes network connections and is reported to the
+  /// caller; Dart Futures themselves cannot be forcibly cancelled.
   /// An application instance cannot be restarted after shutdown.
-  Future<void> shutdown({bool force = false}) =>
-      _shutdownFuture ??= _shutdown(force);
+  Future<void> shutdown({
+    bool force = false,
+    Duration timeout = const Duration(seconds: 30),
+  }) {
+    if (timeout <= Duration.zero || timeout > const Duration(minutes: 5)) {
+      return Future.error(ArgumentError.value(timeout, 'timeout'));
+    }
+    return _shutdownFuture ??= _shutdown(force, timeout);
+  }
 
-  Future<void> _shutdown(bool force) async {
+  Future<void> _shutdown(bool force, Duration timeout) async {
     _closing = true;
+    final draining = _drain(force);
+    try {
+      await draining.timeout(timeout);
+    } on TimeoutException {
+      _failed = true;
+      // Do not dispose resources out from under running handlers. The ongoing
+      // drain will clean them up if handlers eventually finish; a supervisor
+      // can terminate the isolate after the bounded deadline.
+      unawaited(draining.catchError((Object _) {}));
+      final server = _server;
+      if (server != null) {
+        unawaited(
+          server
+              .close(force: true)
+              .then<void>((_) {}, onError: (Object _, StackTrace __) {}),
+        );
+      }
+      for (final socket in _sockets.toList()) {
+        unawaited(
+          socket
+              .close(WebSocketStatus.goingAway, 'Server shutting down')
+              .then<void>((_) {}, onError: (Object _, StackTrace __) {}),
+        );
+      }
+      throw TimeoutException(
+        'Application shutdown deadline exceeded.',
+        timeout,
+      );
+    }
+  }
+
+  Future<void> _drain(bool force) async {
     try {
       await (_serveFuture ?? _bootFuture);
     } catch (_) {
       // Failed startup already rolled back providers.
     }
-    try {
-      await _server?.close(force: force);
-    } finally {
-      await _stopProviders();
+    final closingServer = _server?.close(force: force);
+    for (final socket in _sockets.toList()) {
+      unawaited(
+        socket
+            .close(WebSocketStatus.goingAway, 'Server shutting down')
+            .then<void>((_) {}, onError: (Object _, StackTrace __) {}),
+      );
     }
+    await closingServer;
+    while (_requests.isNotEmpty) {
+      await Future.wait(_requests.toList());
+    }
+    while (_socketHandlers.isNotEmpty) {
+      await Future.wait(_socketHandlers.toList());
+    }
+    await _stopProviders();
   }
 
   Future<void> _handle(HttpRequest raw) async {
     final timer = Stopwatch()..start();
     final id = runtime.newRequestId();
-    final accepted = runtime.enter();
+    final accepted = !_closing && runtime.enter();
     var status = 0;
     try {
       raw.response.headers.set('x-request-id', id.value);
@@ -162,16 +232,25 @@ final class Application {
         raw.response.headers.set('cache-control', 'no-store');
         raw.response.headers.contentType = ContentType.json;
         raw.response.persistentConnection = false;
-        if (raw.method != 'HEAD') raw.response.write('{"message":"Server busy."}');
+        if (raw.method != 'HEAD')
+          raw.response.write('{"message":"Server busy."}');
         await raw.response.close();
         status = 503;
       } else {
         status = await _handleRequest(raw, id);
       }
     } catch (_) {
-      try { await raw.response.close(); } catch (_) {}
+      try {
+        await raw.response.close();
+      } catch (_) {}
     } finally {
-      runtime.finish(id, raw.method, status, timer.elapsedMicroseconds, accepted: accepted);
+      runtime.finish(
+        id,
+        raw.method,
+        status,
+        timer.elapsedMicroseconds,
+        accepted: accepted,
+      );
     }
   }
 
@@ -179,12 +258,20 @@ final class Application {
     Response response;
     try {
       final match = _router.resolve(raw.method, raw.uri);
-      final request = Request(raw, match.params, _maxJsonBodyBytes, bodyTimeout: runtime.bodyTimeout);
+      final request = Request(
+        raw,
+        match.params,
+        _maxJsonBodyBytes,
+        bodyTimeout: runtime.bodyTimeout,
+      );
       request.setAttribute<RequestId>(id);
-      Handler handler = match.handler ??
+      Handler handler =
+          match.handler ??
           (_) {
             final result = Response.json({
-              'message': match.status == 404 ? 'Not found.' : 'Method not allowed.',
+              'message': match.status == 404
+                  ? 'Not found.'
+                  : 'Method not allowed.',
             }, status: match.status);
             return match.status == 405
                 ? result.withHeader('allow', match.allowed.join(', '))
@@ -205,33 +292,64 @@ final class Application {
       }
     } catch (_) {
       stderr.writeln('Unhandled request error');
-      response =
-          Response.json({'message': 'Internal server error.'}, status: 500);
+      response = Response.json({
+        'message': 'Internal server error.',
+      }, status: 500);
     }
     final upgrade = response.onUpgrade;
     if (upgrade != null) {
-      if (raw.method != 'GET' || !WebSocketTransformer.isUpgradeRequest(raw)) {
-        response = Response.json({'message': 'Expected WebSocket upgrade.'}, status: 400);
+      if (_closing) {
+        response = Response.json({
+          'message': 'Server shutting down.',
+        }, status: 503);
+      } else if (raw.method != 'GET' ||
+          !WebSocketTransformer.isUpgradeRequest(raw)) {
+        response = Response.json({
+          'message': 'Expected WebSocket upgrade.',
+        }, status: 400);
       } else {
         try {
-          final socket = await WebSocketTransformer.upgrade(raw,
-              compression: CompressionOptions.compressionOff, maxPayloadLength: 16384);
-          unawaited(_serveSocket(socket, upgrade));
+          final socket = await WebSocketTransformer.upgrade(
+            raw,
+            compression: CompressionOptions.compressionOff,
+            maxPayloadLength: 16384,
+          );
+          _sockets.add(socket);
+          if (_closing) {
+            unawaited(
+              socket
+                  .close(WebSocketStatus.goingAway, 'Server shutting down')
+                  .then<void>((_) {}, onError: (Object _, StackTrace __) {}),
+            );
+          }
+          final task = _serveSocket(socket, upgrade);
+          _socketHandlers.add(task);
+          unawaited(
+            task.whenComplete(() {
+              _sockets.remove(socket);
+              _socketHandlers.remove(task);
+            }),
+          );
           return 101;
         } catch (_) {
-          try { await raw.response.close(); } catch (_) {}
+          try {
+            await raw.response.close();
+          } catch (_) {}
           return 0;
         }
       }
     }
     try {
       raw.response.statusCode = response.status;
-      response.headers.forEach((name, value) => raw.response.headers.set(name, value));
+      response.headers.forEach(
+        (name, value) => raw.response.headers.set(name, value),
+      );
       raw.response.headers.set('x-content-type-options', 'nosniff');
       if (response.status >= 400) {
         raw.response.headers.set('cache-control', 'no-store');
       }
-      if (response.status == 413 || response.status == 408) raw.response.persistentConnection = false;
+      if (_closing || response.status == 413 || response.status == 408)
+        raw.response.persistentConnection = false;
       if (raw.method != 'HEAD' &&
           response.status != 204 &&
           response.status != 304) {
@@ -249,8 +367,16 @@ final class Application {
     }
   }
 
-  Future<void> _serveSocket(WebSocket socket, Future<void> Function(WebSocket) handler) async {
-    try { await handler(socket); }
-    catch (_) { try { await socket.close(1011, 'Connection error'); } catch (_) {} }
+  Future<void> _serveSocket(
+    WebSocket socket,
+    Future<void> Function(WebSocket) handler,
+  ) async {
+    try {
+      await handler(socket);
+    } catch (_) {
+      try {
+        await socket.close(1011, 'Connection error');
+      } catch (_) {}
+    }
   }
 }

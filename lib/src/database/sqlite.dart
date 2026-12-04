@@ -9,15 +9,18 @@ import 'connection.dart';
 
 final class SqliteConfig {
   SqliteConfig({required this.path, this.busyTimeoutMs = 5000}) {
-    if (path.trim().isEmpty || path.contains('\u0000') ||
-        busyTimeoutMs < 0 || busyTimeoutMs > 60000) {
+    if (path.trim().isEmpty ||
+        path.contains('\u0000') ||
+        busyTimeoutMs < 0 ||
+        busyTimeoutMs > 60000) {
       throw const FormatException('Invalid SQLite configuration.');
     }
   }
 
   factory SqliteConfig.fromEnvironment(Environment env) => SqliteConfig(
-      path: env.string('DB_SQLITE_PATH', fallback: 'database.sqlite'),
-      busyTimeoutMs: env.integer('DB_SQLITE_BUSY_TIMEOUT_MS', fallback: 5000));
+    path: env.string('DB_SQLITE_PATH', fallback: 'database.sqlite'),
+    busyTimeoutMs: env.integer('DB_SQLITE_BUSY_TIMEOUT_MS', fallback: 5000),
+  );
 
   final String path;
   final int busyTimeoutMs;
@@ -30,13 +33,17 @@ final class SqliteFailure implements Exception {
   final int? code;
 
   @override
-  String toString() => 'SQLite operation failed (code: ' + (code?.toString() ?? 'unknown') + ').';
+  String toString() =>
+      'SQLite operation failed (code: ' +
+      (code?.toString() ?? 'unknown') +
+      ').';
 }
 
 /// Single serialized SQLite connection, owned by a dedicated worker isolate.
 /// All root operations wait behind an active transaction. BEGIN IMMEDIATE
 /// reserves the write lock before migration history or application data is read.
-final class SqliteConnection implements DatabaseConnection, DialectAwareSession {
+final class SqliteConnection
+    implements DatabaseConnection, DialectAwareSession {
   SqliteConnection(this.config);
   final SqliteConfig config;
   final Object _transactionKey = Object();
@@ -64,23 +71,29 @@ final class SqliteConnection implements DatabaseConnection, DialectAwareSession 
   }
 
   @override
-  Future<QueryResult> execute(String sql,
-      {List<Object?> parameters = const []}) async {
+  Future<QueryResult> execute(
+    String sql, {
+    List<Object?> parameters = const [],
+  }) async {
     _guard();
     final bound = _bindings(parameters);
     return _exclusive(() async => (await _worker()).query(sql, bound));
   }
 
   @override
-  Future<T> transaction<T>(Future<T> Function(DatabaseSession tx) action) async {
+  Future<T> transaction<T>(
+    Future<T> Function(DatabaseSession tx) action,
+  ) async {
     _guard();
     return _exclusive(() async {
       final worker = await _worker();
       await worker.control('begin');
       final tx = _SqliteTransaction(worker);
       try {
-        final value = await runZoned(() => action(tx),
-            zoneValues: {_transactionKey: true});
+        final value = await runZoned(
+          () => action(tx),
+          zoneValues: {_transactionKey: true},
+        );
         tx.active = false;
         await worker.control('commit');
         return value;
@@ -124,8 +137,10 @@ final class _SqliteTransaction implements DialectAwareSession {
   SqlDialect get dialect => SqlDialect.sqlite;
 
   @override
-  Future<QueryResult> execute(String sql,
-      {List<Object?> parameters = const []}) async {
+  Future<QueryResult> execute(
+    String sql, {
+    List<Object?> parameters = const [],
+  }) async {
     if (!active) throw StateError('Transaction session has expired.');
     return worker.query(sql, _bindings(parameters));
   }
@@ -244,7 +259,9 @@ final class _Worker {
 /// Runs only in the database isolate. No native handles cross isolate boundaries.
 Future<void> _sqliteMain((SendPort, String, int) setup) async {
   final (out, path, timeout) = setup;
-  final db = path == ':memory:' ? sqlite.sqlite3.openInMemory() : sqlite.sqlite3.open(path);
+  final db = path == ':memory:'
+      ? sqlite.sqlite3.openInMemory()
+      : sqlite.sqlite3.open(path);
   final commands = ReceivePort();
   try {
     db.execute('PRAGMA foreign_keys = ON');
@@ -269,14 +286,20 @@ Future<void> _sqliteMain((SendPort, String, int) setup) async {
             // The public raw SQL interface is trusted application code. Do not
             // permit direct transaction control through ordinary queries.
             final leading = sql.trimLeft().toUpperCase();
-            if (RegExp(r'^(BEGIN|COMMIT|END|ROLLBACK|SAVEPOINT|RELEASE)\b').hasMatch(leading)) {
+            if (RegExp(r'^(BEGIN|COMMIT|END|ROLLBACK|SAVEPOINT|RELEASE)\b')
+                .hasMatch(leading)) {
               throw ArgumentError('Use the transaction API.');
             }
-            final before = db.select('SELECT total_changes() AS n').single['n'] as int;
+            final before =
+                db.select('SELECT total_changes() AS n').single['n'] as int;
             final stmt = db.prepare(sql, checkNoTail: true);
             try {
-              final rows = stmt.select(args).map((row) => Map<String, Object?>.from(row)).toList();
-              final after = db.select('SELECT total_changes() AS n').single['n'] as int;
+              final rows = stmt
+                  .select(args)
+                  .map((row) => Map<String, Object?>.from(row))
+                  .toList();
+              final after =
+                  db.select('SELECT total_changes() AS n').single['n'] as int;
               value = [rows, after == before ? 0 : db.updatedRows];
             } finally {
               stmt.close();

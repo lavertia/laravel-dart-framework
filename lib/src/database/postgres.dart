@@ -1,4 +1,5 @@
 import 'dart:async';
+
 import 'package:postgres/postgres.dart' as pg;
 
 import '../config.dart';
@@ -14,8 +15,13 @@ final class PostgresConfig {
     this.poolSize = 10,
     this.tls = true,
   }) {
-    if (host.isEmpty || database.isEmpty || username.isEmpty ||
-        port < 1 || port > 65535 || poolSize < 1 || poolSize > 100) {
+    if (host.isEmpty ||
+        database.isEmpty ||
+        username.isEmpty ||
+        port < 1 ||
+        port > 65535 ||
+        poolSize < 1 ||
+        poolSize > 100) {
       throw const FormatException('Invalid PostgreSQL configuration.');
     }
     if (!tls && !['localhost', '127.0.0.1', '::1'].contains(host)) {
@@ -26,7 +32,9 @@ final class PostgresConfig {
   factory PostgresConfig.fromEnvironment(Environment env) {
     final ssl = env.string('DB_SSL_MODE', fallback: 'verify-full');
     if (ssl != 'verify-full' && ssl != 'disable') {
-      throw const FormatException('Invalid DB_SSL_MODE; use verify-full or disable.');
+      throw const FormatException(
+        'Invalid DB_SSL_MODE; use verify-full or disable.',
+      );
     }
     return PostgresConfig(
       host: env.string('DB_HOST', fallback: '127.0.0.1'),
@@ -48,22 +56,29 @@ final class PostgresConfig {
   final bool tls;
 }
 
-final class PostgresConnection implements DatabaseConnection, DialectAwareSession {
+final class PostgresConnection
+    implements DatabaseConnection, DialectAwareSession {
   @override
   SqlDialect get dialect => SqlDialect.postgres;
 
   PostgresConnection(PostgresConfig config)
-      : _pool = pg.Pool<Object?>.withEndpoints([
+    : _pool = pg.Pool<Object?>.withEndpoints(
+        [
           pg.Endpoint(
-            host: config.host, port: config.port, database: config.database,
-            username: config.username, password: config.password,
+            host: config.host,
+            port: config.port,
+            database: config.database,
+            username: config.username,
+            password: config.password,
           ),
-        ], settings: pg.PoolSettings(
+        ],
+        settings: pg.PoolSettings(
           maxConnectionCount: config.poolSize,
           sslMode: config.tls ? pg.SslMode.verifyFull : pg.SslMode.disable,
           connectTimeout: const Duration(seconds: 10),
           queryTimeout: const Duration(seconds: 30),
-        ));
+        ),
+      );
 
   final pg.Pool<Object?> _pool;
   final Object _transactionKey = Object();
@@ -78,20 +93,26 @@ final class PostgresConnection implements DatabaseConnection, DialectAwareSessio
   }
 
   @override
-  Future<QueryResult> execute(String sql,
-      {List<Object?> parameters = const []}) async {
+  Future<QueryResult> execute(
+    String sql, {
+    List<Object?> parameters = const [],
+  }) async {
     _checkRoot();
     return _execute(_pool, sql, parameters);
   }
 
   @override
-  Future<T> transaction<T>(Future<T> Function(DatabaseSession tx) action) async {
+  Future<T> transaction<T>(
+    Future<T> Function(DatabaseSession tx) action,
+  ) async {
     _checkRoot();
     return _pool.runTx((session) async {
       final tx = _TransactionSession(session);
       try {
-        return await runZoned(() => action(tx),
-            zoneValues: {_transactionKey: true});
+        return await runZoned(
+          () => action(tx),
+          zoneValues: {_transactionKey: true},
+        );
       } finally {
         tx.active = false;
       }
@@ -108,13 +129,19 @@ final class PostgresConnection implements DatabaseConnection, DialectAwareSessio
   }
 }
 
-Future<QueryResult> _execute(pg.Session session, String sql,
-    List<Object?> parameters) async {
-  final result = await session.execute(sql,
-      parameters: parameters.isEmpty ? null : parameters);
+Future<QueryResult> _execute(
+  pg.Session session,
+  String sql,
+  List<Object?> parameters,
+) async {
+  final result = await session.execute(
+    sql,
+    parameters: parameters.isEmpty ? null : parameters,
+  );
   return QueryResult(
-      result.map((row) => Map<String, Object?>.from(row.toColumnMap())),
-      result.affectedRows);
+    result.map((row) => Map<String, Object?>.from(row.toColumnMap())),
+    result.affectedRows,
+  );
 }
 
 final class _TransactionSession implements DialectAwareSession {
@@ -126,8 +153,10 @@ final class _TransactionSession implements DialectAwareSession {
   bool active = true;
 
   @override
-  Future<QueryResult> execute(String sql,
-      {List<Object?> parameters = const []}) async {
+  Future<QueryResult> execute(
+    String sql, {
+    List<Object?> parameters = const [],
+  }) async {
     if (!active) throw StateError('Transaction session has expired.');
     return _execute(_session, sql, parameters);
   }

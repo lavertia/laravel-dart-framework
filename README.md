@@ -1,5 +1,10 @@
 # Laravel Dart Framework
 
+## Phase 6 and documentation
+
+Version 0.14.0-dev.1 adds supervised AOT HTTP workers, graceful drain, private Prometheus metrics and expanded Inertia v3 support. Read the [Laravel Dart documentation](https://github.com/lavertia/laravel-dart-docs) for installation, macOS commands, API guides, deployment and reusable development prompts. This is an independent experimental project.
+
+
 Independent, unofficial Laravel-inspired backend framework in Dart, maintained under Lavertia. Not affiliated with Laravel or Dart on Dox.
 
 Version 0.13.0-dev.1 — experimental, not production ready.

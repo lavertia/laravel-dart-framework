@@ -4,7 +4,12 @@ import 'dart:io';
 import 'dart:typed_data';
 
 class HttpFailure implements Exception {
-  const HttpFailure(this.status, this.message, {this.details, this.headers = const {}});
+  const HttpFailure(
+    this.status,
+    this.message, {
+    this.details,
+    this.headers = const {},
+  });
 
   final int status;
   final String message;
@@ -13,9 +18,12 @@ class HttpFailure implements Exception {
 }
 
 final class Request {
-  Request(this._raw, Map<String, String> parameters, this._maxBodyBytes,
-      {this.bodyTimeout = const Duration(seconds: 15)})
-      : params = Map.unmodifiable(parameters);
+  Request(
+    this._raw,
+    Map<String, String> parameters,
+    this._maxBodyBytes, {
+    this.bodyTimeout = const Duration(seconds: 15),
+  }) : params = Map.unmodifiable(parameters);
 
   final HttpRequest _raw;
   final int _maxBodyBytes;
@@ -27,13 +35,16 @@ final class Request {
   T? attribute<T extends Object>() => _attributes[T] as T?;
 
   void setAttribute<T extends Object>(T value) {
-    if (_attributes.containsKey(T)) throw StateError('Request attribute already set.');
+    if (_attributes.containsKey(T))
+      throw StateError('Request attribute already set.');
     _attributes[T] = value;
   }
+
   Future<Map<String, Object?>>? _json;
 
   String get method => _raw.method;
-  String get peerAddress => _raw.connectionInfo?.remoteAddress.address ?? 'unknown';
+  String get peerAddress =>
+      _raw.connectionInfo?.remoteAddress.address ?? 'unknown';
   Uri get uri => _raw.uri;
   Map<String, List<String>> get query => uri.queryParametersAll;
   String? header(String name) => _raw.headers[name]?.join(', ');
@@ -56,10 +67,14 @@ final class Request {
     try {
       while (true) {
         final remaining = bodyTimeout - elapsed.elapsed;
-        if (remaining <= Duration.zero) throw const HttpFailure(408, 'Request body deadline exceeded.');
-        final more = await stream.moveNext().timeout(remaining, onTimeout: () {
+        if (remaining <= Duration.zero)
           throw const HttpFailure(408, 'Request body deadline exceeded.');
-        });
+        final more = await stream.moveNext().timeout(
+          remaining,
+          onTimeout: () {
+            throw const HttpFailure(408, 'Request body deadline exceeded.');
+          },
+        );
         if (!more) break;
         final chunk = stream.current;
         if (bytes.length + chunk.length > _maxBodyBytes) {
@@ -83,8 +98,12 @@ final class Request {
 }
 
 final class Response {
-  Response._(this.status, this.body, Map<String, String> headers, {this.onUpgrade})
-      : headers = Map.unmodifiable(headers);
+  Response._(
+    this.status,
+    this.body,
+    Map<String, String> headers, {
+    this.onUpgrade,
+  }) : headers = Map.unmodifiable(headers);
 
   final int status;
   final String body;
@@ -92,26 +111,22 @@ final class Response {
   final Map<String, String> headers;
 
   factory Response.json(Object? value, {int status = 200}) => Response._(
-        status,
-        jsonEncode(value),
-        {'content-type': 'application/json; charset=utf-8'},
-      );
+    status,
+    jsonEncode(value),
+    {'content-type': 'application/json; charset=utf-8'},
+  );
 
-  factory Response.text(String value, {int status = 200}) => Response._(
-        status,
-        value,
-        {'content-type': 'text/plain; charset=utf-8'},
-      );
+  factory Response.text(String value, {int status = 200}) =>
+      Response._(status, value, {'content-type': 'text/plain; charset=utf-8'});
 
-  factory Response.html(String value, {int status = 200}) => Response._(
-      status, value, {'content-type': 'text/html; charset=utf-8'});
+  factory Response.html(String value, {int status = 200}) =>
+      Response._(status, value, {'content-type': 'text/html; charset=utf-8'});
 
   factory Response.websocket(Future<void> Function(WebSocket) onUpgrade) =>
       Response._(101, '', {'cache-control': 'no-store'}, onUpgrade: onUpgrade);
 
-  Response withHeader(String name, String value) => Response._(
-        status,
-        body,
-        {...headers, name.toLowerCase(): value}, onUpgrade: onUpgrade,
-      );
+  Response withHeader(String name, String value) => Response._(status, body, {
+    ...headers,
+    name.toLowerCase(): value,
+  }, onUpgrade: onUpgrade);
 }

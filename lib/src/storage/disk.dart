@@ -12,11 +12,17 @@ abstract interface class StorageDisk {
 /// Windows device names, separators other than slash, or encoded traversal.
 abstract final class StorageKey {
   static final _part = RegExp(r'^[A-Za-z0-9][A-Za-z0-9._-]{0,119}$');
-  static final _device = RegExp(r'^(CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])(?:\.|$)', caseSensitive: false);
+  static final _device = RegExp(
+    r'^(CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])(?:\.|$)',
+    caseSensitive: false,
+  );
   static List<String> parse(String key) {
     final parts = key.split('/');
-    if (key.length > 512 || parts.length > 16 ||
-        parts.any((p) => !_part.hasMatch(p) || p.endsWith('.') || _device.hasMatch(p))) {
+    if (key.length > 512 ||
+        parts.length > 16 ||
+        parts.any(
+          (p) => !_part.hasMatch(p) || p.endsWith('.') || _device.hasMatch(p),
+        )) {
       throw ArgumentError('Invalid storage object key.');
     }
     return List.unmodifiable(parts);

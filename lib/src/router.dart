@@ -11,30 +11,44 @@ final class Router {
   bool _sealed = false;
 
   List<({String method, String path})> get routes => List.unmodifiable(
-      _routes.map((route) => (method: route.method, path: route.path)));
+    _routes.map((route) => (method: route.method, path: route.path)),
+  );
 
-  void get(String path, Handler handler,
-          {List<Middleware> middleware = const []}) =>
-      add('GET', path, handler, middleware: middleware);
+  void get(
+    String path,
+    Handler handler, {
+    List<Middleware> middleware = const [],
+  }) => add('GET', path, handler, middleware: middleware);
 
-  void post(String path, Handler handler,
-          {List<Middleware> middleware = const []}) =>
-      add('POST', path, handler, middleware: middleware);
+  void post(
+    String path,
+    Handler handler, {
+    List<Middleware> middleware = const [],
+  }) => add('POST', path, handler, middleware: middleware);
 
-  void put(String path, Handler handler,
-          {List<Middleware> middleware = const []}) =>
-      add('PUT', path, handler, middleware: middleware);
+  void put(
+    String path,
+    Handler handler, {
+    List<Middleware> middleware = const [],
+  }) => add('PUT', path, handler, middleware: middleware);
 
-  void patch(String path, Handler handler,
-          {List<Middleware> middleware = const []}) =>
-      add('PATCH', path, handler, middleware: middleware);
+  void patch(
+    String path,
+    Handler handler, {
+    List<Middleware> middleware = const [],
+  }) => add('PATCH', path, handler, middleware: middleware);
 
-  void delete(String path, Handler handler,
-          {List<Middleware> middleware = const []}) =>
-      add('DELETE', path, handler, middleware: middleware);
+  void delete(
+    String path,
+    Handler handler, {
+    List<Middleware> middleware = const [],
+  }) => add('DELETE', path, handler, middleware: middleware);
 
-  void group(String prefix, void Function(Router) routes,
-      {List<Middleware> middleware = const []}) {
+  void group(
+    String prefix,
+    void Function(Router) routes, {
+    List<Middleware> middleware = const [],
+  }) {
     if (_sealed) throw StateError('Routes are sealed.');
     _validatePath(prefix);
     _groups.add((
@@ -48,8 +62,12 @@ final class Router {
     }
   }
 
-  void add(String method, String path, Handler handler,
-      {List<Middleware> middleware = const []}) {
+  void add(
+    String method,
+    String path,
+    Handler handler, {
+    List<Middleware> middleware = const [],
+  }) {
     if (_sealed) throw StateError('Routes are sealed.');
     _validatePath(path);
     final prefix = _groups.map((group) => group.prefix).join();
@@ -58,7 +76,9 @@ final class Router {
       for (final group in _groups) ...group.middleware,
       ...middleware,
     ]);
-    if (_routes.any((r) => r.method == route.method && r.shape == route.shape)) {
+    if (_routes.any(
+      (r) => r.method == route.method && r.shape == route.shape,
+    )) {
       throw StateError('Duplicate route: $method $fullPath');
     }
     _routes.add(route);
@@ -79,8 +99,9 @@ final class Router {
       final length = a.segments.length.compareTo(b.segments.length);
       if (length != 0) return length;
       for (var i = 0; i < a.segments.length; i++) {
-        final order = (a.isParameter(i) ? 1 : 0)
-            .compareTo(b.isParameter(i) ? 1 : 0);
+        final order = (a.isParameter(i) ? 1 : 0).compareTo(
+          b.isParameter(i) ? 1 : 0,
+        );
         if (order != 0) return order;
       }
       return a.shape.compareTo(b.shape);
@@ -94,7 +115,13 @@ final class Router {
     for (final route in _routes) {
       final params = route.match(uri.pathSegments);
       if (params == null) continue;
-      final match = RouteResolution(route.handler, params, route.middleware, 200, []);
+      final match = RouteResolution(
+        route.handler,
+        params,
+        route.middleware,
+        200,
+        [],
+      );
       if (route.method == method) return match;
       if (method == 'HEAD' && route.method == 'GET') {
         headFallback ??= match;
@@ -103,14 +130,24 @@ final class Router {
       if (route.method == 'GET') allowed.add('HEAD');
     }
     return headFallback ??
-        RouteResolution(null, const {}, const [], allowed.isEmpty ? 404 : 405,
-            allowed.toList()..sort());
+        RouteResolution(
+          null,
+          const {},
+          const [],
+          allowed.isEmpty ? 404 : 405,
+          allowed.toList()..sort(),
+        );
   }
 }
 
 final class RouteResolution {
-  const RouteResolution(this.handler, this.params, this.middleware, this.status,
-      this.allowed);
+  const RouteResolution(
+    this.handler,
+    this.params,
+    this.middleware,
+    this.status,
+    this.allowed,
+  );
 
   final Handler? handler;
   final Map<String, String> params;
@@ -121,8 +158,8 @@ final class RouteResolution {
 
 final class _Route {
   _Route(this.method, this.path, this.handler, List<Middleware> middleware)
-      : segments = path == '/' ? const [] : path.substring(1).split('/'),
-        middleware = List.unmodifiable(middleware) {
+    : segments = path == '/' ? const [] : path.substring(1).split('/'),
+      middleware = List.unmodifiable(middleware) {
     final names = <String>{};
     for (final segment in segments) {
       if (segment.contains('{') || segment.contains('}')) {
@@ -143,7 +180,8 @@ final class _Route {
   final List<Middleware> middleware;
 
   bool isParameter(int i) => segments[i].startsWith('{');
-  String get shape => segments.map((s) => s.startsWith('{') ? '{}' : s).join('/');
+  String get shape =>
+      segments.map((s) => s.startsWith('{') ? '{}' : s).join('/');
 
   Map<String, String>? match(List<String> path) {
     if (path.length != segments.length) return null;

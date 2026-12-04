@@ -25,19 +25,26 @@ final class PasswordHasher {
   static const _policy = r'$argon2id$v=19$m=19456,t=2,p=1$';
 
   bool _validPassword(String value) =>
-      value.isNotEmpty && value.length <= 1024 && utf8.encode(value).length <= 1024;
+      value.isNotEmpty &&
+      value.length <= 1024 &&
+      utf8.encode(value).length <= 1024;
 
   Future<String> hash(String password) async {
-    if (!_validPassword(password)) throw ArgumentError('Invalid password length.');
+    if (!_validPassword(password))
+      throw ArgumentError('Invalid password length.');
     final salt = secureBytes(16);
     final derived = await _derive(password, salt);
     return _policy + _encode(salt) + r'$' + _encode(derived);
   }
 
   Future<bool> verify(String password, String encoded) async {
-    if (!_validPassword(password) || encoded.length > 160 || !encoded.startsWith(_policy)) return false;
+    if (!_validPassword(password) ||
+        encoded.length > 160 ||
+        !encoded.startsWith(_policy))
+      return false;
     final parts = encoded.substring(_policy.length).split(r'$');
-    if (parts.length != 2 || parts[0].length != 22 || parts[1].length != 43) return false;
+    if (parts.length != 2 || parts[0].length != 22 || parts[1].length != 43)
+      return false;
     List<int> salt, expected;
     try {
       salt = _decode(parts[0]);
@@ -45,8 +52,11 @@ final class PasswordHasher {
     } on FormatException {
       return false;
     }
-    if (salt.length != 16 || expected.length != 32 ||
-        _encode(salt) != parts[0] || _encode(expected) != parts[1]) return false;
+    if (salt.length != 16 ||
+        expected.length != 32 ||
+        _encode(salt) != parts[0] ||
+        _encode(expected) != parts[1])
+      return false;
     final actual = await _derive(password, salt);
     return constantTimeEquals(actual, expected);
   }
@@ -65,9 +75,12 @@ final class PasswordHasher {
 /// Only password and salt are captured by this worker, not the service/app.
 Future<List<int>> _hashIsolated(String password, List<int> salt) =>
     Isolate.run(() async {
-      final key = await Argon2id(memory: 19456, iterations: 2,
-          parallelism: 1, hashLength: 32).deriveKeyFromPassword(
-              password: password, nonce: salt);
+      final key = await Argon2id(
+        memory: 19456,
+        iterations: 2,
+        parallelism: 1,
+        hashLength: 32,
+      ).deriveKeyFromPassword(password: password, nonce: salt);
       return key.extractBytes();
     });
 
@@ -83,6 +96,8 @@ List<int> secureBytes(int length) {
 bool constantTimeEquals(List<int> a, List<int> b) {
   if (a.length != b.length) return false;
   var mismatch = 0;
-  for (var i = 0; i < a.length; i++) { mismatch |= a[i] ^ b[i]; }
+  for (var i = 0; i < a.length; i++) {
+    mismatch |= a[i] ^ b[i];
+  }
   return mismatch == 0;
 }

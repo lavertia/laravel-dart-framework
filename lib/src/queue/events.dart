@@ -8,7 +8,12 @@ typedef EventListener = FutureOr<void> Function(Map<String, Object?> payload);
 /// propagate. Queue fan-out is opt-in, not a distributed atomic broadcast.
 final class EventBus {
   EventBus(Map<String, List<EventListener>> listeners)
-      : _listeners = Map.unmodifiable(listeners.map((k, v) => MapEntry(QueueRules.name(k), List<EventListener>.unmodifiable(v))));
+    : _listeners = Map.unmodifiable(
+        listeners.map(
+          (k, v) =>
+              MapEntry(QueueRules.name(k), List<EventListener>.unmodifiable(v)),
+        ),
+      );
   final Map<String, List<EventListener>> _listeners;
 
   Future<void> emit(String event, Map<String, Object?> payload) async {
@@ -22,22 +27,36 @@ final class EventBus {
 
 final class QueuedEventBus {
   QueuedEventBus(this.queue, Map<String, List<String>> listeners)
-      : _listeners = Map.unmodifiable(listeners.map((k, v) {
+    : _listeners = Map.unmodifiable(
+        listeners.map((k, v) {
           final names = v.map(QueueRules.name).toSet();
-          if (names.length != v.length || names.length > 32) throw ArgumentError('Invalid event listeners.');
+          if (names.length != v.length || names.length > 32)
+            throw ArgumentError('Invalid event listeners.');
           return MapEntry(QueueRules.name(k), List<String>.unmodifiable(names));
-        }));
+        }),
+      );
   final QueueStore queue;
   final Map<String, List<String>> _listeners;
 
   /// Stable event ID plus handler name deduplicates repeated fan-out while
   /// tombstones are retained. Retry the same ID if a partial dispatch fails.
-  Future<int> emit(String event, Map<String, Object?> payload, {required String eventId}) async {
+  Future<int> emit(
+    String event,
+    Map<String, Object?> payload, {
+    required String eventId,
+  }) async {
     QueueRules.name(event);
-    if (!RegExp(r'^[A-Za-z0-9_-]{1,48}$').hasMatch(eventId)) throw ArgumentError('Invalid event ID.');
+    if (!RegExp(r'^[A-Za-z0-9_-]{1,48}$').hasMatch(eventId))
+      throw ArgumentError('Invalid event ID.');
     var count = 0;
     for (final listener in _listeners[event] ?? const <String>[]) {
-      if (await queue.dispatch(Job(listener, {'event': event, 'data': payload}, id: 'event:' + eventId + ':' + listener))) count++;
+      if (await queue.dispatch(
+        Job(listener, {
+          'event': event,
+          'data': payload,
+        }, id: 'event:' + eventId + ':' + listener),
+      ))
+        count++;
     }
     return count;
   }

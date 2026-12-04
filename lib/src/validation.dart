@@ -2,7 +2,7 @@ import 'http.dart';
 
 final class ValidationFailure extends HttpFailure {
   ValidationFailure(Map<String, List<String>> errors)
-      : super(422, 'The supplied data is invalid.', details: errors);
+    : super(422, 'The supplied data is invalid.', details: errors);
 }
 
 final class Input {

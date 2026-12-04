@@ -8,9 +8,11 @@ final class ModelQuery<T> {
   final QueryBuilder query;
   final T Function(Row) decode;
 
-  ModelQuery<T> where(String column, Object? value,
-          {Comparison comparison = Comparison.equal}) =>
-      ModelQuery(query.where(column, value, comparison: comparison), decode);
+  ModelQuery<T> where(
+    String column,
+    Object? value, {
+    Comparison comparison = Comparison.equal,
+  }) => ModelQuery(query.where(column, value, comparison: comparison), decode);
   ModelQuery<T> orderBy(String column, {bool descending = false}) =>
       ModelQuery(query.orderBy(column, descending: descending), decode);
 
@@ -22,7 +24,12 @@ final class ModelQuery<T> {
 
   Future<Page<T>> paginate({int page = 1, int perPage = 25}) async {
     final result = await query.paginate(page: page, perPage: perPage);
-    return Page(result.items.map(decode), result.total, result.page, result.perPage);
+    return Page(
+      result.items.map(decode),
+      result.total,
+      result.page,
+      result.perPage,
+    );
   }
 
   Future<T> create(Map<String, Object?> values) async =>

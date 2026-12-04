@@ -19,6 +19,7 @@ final class JobContext {
   void ensureActive() {
     if (!_active) throw StateError('Job context is no longer active.');
   }
+
   Future<void> checkpoint(Map<String, Object?> data) async {
     ensureActive();
     final encoded = QueueRules.payload(data);
@@ -36,17 +37,24 @@ final class JobContext {
 /// invalidate context and let the lease expire; supervisor must terminate the
 /// process if work continues. External side effects must be idempotent.
 final class QueueWorker {
-  QueueWorker(this.queue, Map<String, JobHandler> handlers, {
+  QueueWorker(
+    this.queue,
+    Map<String, JobHandler> handlers, {
     this.timeout = const Duration(seconds: 30),
     this.lease = const Duration(seconds: 60),
     this.backoff = const Duration(seconds: 5),
   }) : handlers = Map.unmodifiable(handlers) {
     QueueRules.lease(lease);
     QueueRules.delay(backoff);
-    if (timeout <= Duration.zero || lease - timeout < const Duration(seconds: 1)) {
-      throw ArgumentError('Lease must exceed handler timeout by at least one second.');
+    if (timeout <= Duration.zero ||
+        lease - timeout < const Duration(seconds: 1)) {
+      throw ArgumentError(
+        'Lease must exceed handler timeout by at least one second.',
+      );
     }
-    for (final name in handlers.keys) { QueueRules.name(name); }
+    for (final name in handlers.keys) {
+      QueueRules.name(name);
+    }
   }
   final QueueStore queue;
   final Map<String, JobHandler> handlers;
@@ -62,29 +70,42 @@ final class QueueWorker {
       final handler = handlers[claim.record.name];
       if (handler == null) {
         return await queue.fail(claim, 'unknown-handler', permanent: true)
-            ? WorkerResult.released : WorkerResult.lostLease;
+            ? WorkerResult.released
+            : WorkerResult.lostLease;
       }
       final context = JobContext._(queue, claim);
       var timedOut = false;
       try {
-        await Future<void>.sync(() => handler(context)).timeout(timeout, onTimeout: () {
-          timedOut = true;
-          context._active = false;
-          throw TimeoutException('Job deadline exceeded.');
-        });
+        await Future<void>.sync(() => handler(context)).timeout(
+          timeout,
+          onTimeout: () {
+            timedOut = true;
+            context._active = false;
+            throw TimeoutException('Job deadline exceeded.');
+          },
+        );
       } catch (_) {
         context._active = false;
         if (timedOut) {
           _halted = true;
           return WorkerResult.timedOut;
         }
-        final ms = (backoff.inMilliseconds * claim.record.attempts).clamp(0, const Duration(days: 30).inMilliseconds).toInt();
-        return await queue.fail(claim, 'handler-error', retryDelay: Duration(milliseconds: ms))
-            ? WorkerResult.released : WorkerResult.lostLease;
+        final ms = (backoff.inMilliseconds * claim.record.attempts)
+            .clamp(0, const Duration(days: 30).inMilliseconds)
+            .toInt();
+        return await queue.fail(
+              claim,
+              'handler-error',
+              retryDelay: Duration(milliseconds: ms),
+            )
+            ? WorkerResult.released
+            : WorkerResult.lostLease;
       } finally {
         context._active = false;
       }
-      return await queue.complete(claim) ? WorkerResult.completed : WorkerResult.lostLease;
+      return await queue.complete(claim)
+          ? WorkerResult.completed
+          : WorkerResult.lostLease;
     } finally {
       _running = false;
     }

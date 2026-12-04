@@ -1,13 +1,135 @@
-# Phase 6A — runtime controls and measurement
+# HTTP runtime, workers, and observability
 
-Application.configure accepts HttpRuntime(maxConcurrentRequests: 256, bodyTimeout: Duration(seconds: 15), onRequest: optionalCallback). Admission limits count active HTTP handlers per isolate; excess receives 503 and Retry-After without consuming a body. Absolute JSON read deadline raises 408 in the handler (an incomplete body can cause dart:io to close the connection before sending that status); oversize body still raises 413. This does not limit accepted TCP sockets/header duration, impose general handler deadlines, or forcibly cancel arbitrary Dart Futures; use reverse proxy connection/header limits and bounded external I/O. WebSocket handshake counts as an HTTP request, live peers are bounded separately by BroadcastHub.
+The Phase 6 runtime consists of bounded HTTP admission, absolute JSON body read deadlines, request IDs, per-isolate counters, an AOT-compatible isolate supervisor, graceful draining, and a separate loopback Prometheus listener. These controls are foundations for operating the framework; they are not an independent security certification or evidence of a particular production capacity.
 
-Generated request IDs are random 128-bit values, returned in X-Request-ID and Request.attribute<RequestId>(). Incoming spoofable IDs are not trusted. HttpRuntime.snapshot() contains cumulative fixed latency buckets, status classes, active/peak counts, overload and total elapsed microseconds. Counts are per process/isolate; no untrusted high-cardinality labels. Optional onRequest receives sanitized RequestEvent with method category, request ID, status, duration and overload flag. No raw URL, query, headers, body, credentials or stack trace. Callback must be nonblocking; logging errors are swallowed. Aborted status 0. No automatic exporter or public metrics endpoint.
+## Application limits
 
-    dart run tool/benchmark.dart http://127.0.0.1:8080/up 10000 32
+```dart
+final app = Application.configure(
+  runtime: HttpRuntime(
+    maxConcurrentRequests: 256,
+    bodyTimeout: const Duration(seconds: 15),
+    onRequest: (event) => stdout.writeln(jsonEncode(event.toJson())),
+  ),
+  routes: (router) {
+    router.get('/up', (_) => Response.json({'status': 'ok'}));
+  },
+);
+```
 
-Loopback-only fixed-request GET harness, 50 warm-up requests, keep-alive, bounded concurrency, throughput/error count/p50/p95/p99 microseconds; reports load-generator RSS (not server RSS). CI smoke validates harness execution, not competitive performance. Use independent dedicated hardware, identical versions/settings, repeat runs, native AOT server builds and a separate load generator. Capture server RSS/CPU and error rates; compare equivalent routes, validated inputs and indexed SQL/transactions. No Rust/Go/PHP parity claims. Phase 6B remains: multi-isolate lifecycle and draining, production observability exporter, dependency/security audit and reproducible comparative benchmarks.
+Admission counts accepted HTTP handlers in one isolate. Excess requests receive HTTP 503, `Retry-After: 1`, and a nonpersistent response without consuming their bodies. Set capacity according to the resource limits of the application, including database connections. With four workers and a cap of 256, the process can admit up to 1,024 handlers; the cap is not a process-wide quota.
 
-## Recorded CI smoke (not a comparative benchmark)
+The JSON deadline covers the whole body read, not an idle gap between chunks. Deadline expiry raises an HTTP 408 failure in the handler; an incomplete request may cause `dart:io` to close its connection before an HTTP response is transmitted. Oversized JSON raises 413. These controls do not limit TCP connections, HTTP header read time, arbitrary handler execution, or resource use in application callbacks. Configure those limits at a trusted reverse proxy and use bounded external I/O.
 
-[Run 47304890754](https://github.com/lavertia/laravel-dart-framework/actions/runs/47304890754), 2026-12-04: Dart 3.14.2, Linux runner, 4 logical processors, AOT example server, Dart loopback load generator, 50 warm-up requests, then 500 measured GET /up requests at concurrency 8. Elapsed 0.162156 s, 3083.45 requests/s, p50 2.503 ms, p95 4.186 ms, p99 6.534 ms, zero errors. The load generator RSS was 207859712 bytes; this is not server memory. This brief shared-runner measurement verifies the harness only; it does not establish peak sustained capacity, production sizing, or language comparisons.
+WebSocket handshakes count as HTTP requests. Live sockets are tracked for shutdown; `BroadcastHub` independently limits peers and their lifetime. Broadcasting remains local to the worker that owns the connection. Multiple HTTP workers do not provide a distributed WebSocket broker.
+
+## Request IDs and logs
+
+Each accepted or rejected request receives a random 128-bit ID in `X-Request-ID`. Application code can retrieve `request.attribute<RequestId>()`. A supplied incoming ID is not trusted.
+
+`HttpRuntime.snapshot()` exposes fixed latency buckets, status classes, active/peak counts, overloads, and cumulative elapsed microseconds. `onRequest` receives a `RequestEvent` with a bounded method category, generated ID, response status, duration, and overload flag. No request URL, query string, headers, body, credentials, or stack traces are included. Status `0` means an aborted response, and `101` means a completed WebSocket handshake. Log callbacks must be fast and nonblocking; callback errors do not fail the request.
+
+## Multi-isolate server
+
+Create a top-level or static factory that constructs a new application and its services. Do not capture a live application, SQL pool, socket, file handle, or request identity in a closure.
+
+```dart
+import 'dart:io';
+import 'package:laravel_dart_framework/laravel.dart';
+
+Application createWorkerApp() => Application.configure(
+  routes: (router) {
+    router.get('/up', (_) => Response.json({'status': 'ok'}));
+  },
+);
+
+Future<void> main() async {
+  try {
+    final server = await ServerSupervisor.start(
+      factory: createWorkerApp,
+      config: SupervisorConfig(
+        host: '127.0.0.1',
+        port: 8080,
+        workers: 2,
+        startupTimeout: const Duration(seconds: 30),
+        shutdownTimeout: const Duration(seconds: 30),
+      ),
+      metrics: MetricsConfig(port: 9090),
+    );
+    stdout.writeln('Listening on ${server.port}');
+    exit(await server.runUntilSignal());
+  } catch (_) {
+    stderr.writeln('Server failed to start or stop cleanly.');
+    exit(1);
+  }
+}
+```
+
+`SupervisorConfig` accepts 1–64 workers and a literal bind IP. A configured port of `0` selects an ephemeral port for tests; all workers share the chosen port. The total startup deadline defaults to 30 seconds and is capped at 2 minutes. Workers are started sequentially, with shared binding through `HttpServer.bind(shared: true)`; this distributes connections across isolates, not every request on an existing keep-alive connection.
+
+Every worker owns a separate application container, database pools, in-memory cache, rate-limit state that is not backed by SQL, WebSocket peers, and any other in-memory services. Use shared SQL/Redis for cross-worker state. Budget database pools as `workers × pool size`, including queue/CLI processes. Do not run migrations, schedulers, queue consumers, or one-time seeding from the HTTP factory.
+
+`isReady` becomes true only after every configured worker is ready and the optional metrics listener has bound. A startup failure closes already-started workers. An unhandled worker failure stops the whole group and makes `done` resolve to `1`. There is no unlimited restart loop; use a process/service manager for restarts and deployment replacement.
+
+## Shutdown and deadlines
+
+`await app.shutdown(timeout: Duration(seconds: 30))` stops acceptance, closes idle connections, lets accepted HTTP handlers complete, closes WebSockets with the standard `goingAway` status (1001), waits for socket handlers, then shuts providers down in reverse boot order. Responses completed while draining disable keep-alive. `app.isReady` becomes false at the start of draining.
+
+A timeout force-closes network connections and throws `TimeoutException`. It does not forcibly cancel arbitrary Dart Futures or dispose resources while their accepted handlers are still running. The ongoing drain may finish cleanup if those handlers later complete.
+
+`await server.shutdown()` coordinates the same operation across workers. Worker drain/cleanup receives `shutdownTimeout` (30 seconds by default, maximum 5 minutes). The supervisor allows one additional second for worker exit notifications, kills surviving HTTP isolates, and reports an unsuccessful shutdown. `server.done` resolves to `0` only when all workers report clean shutdown and exit; otherwise it resolves to `1`. `runUntilSignal()` listens for SIGINT/SIGTERM and returns that result.
+
+The production entrypoint deliberately calls `exit` after `runUntilSignal`. An HTTP worker can create subordinate resource isolates, such as a SQLite worker; Dart does not provide a recursive parent-child isolate kill operation. Process exit and an external service manager's hard-stop deadline are the final boundary after a failed drain. Set the process manager's stop timeout above the configured drain deadline. Do not claim that killing an isolate rolls back remote side effects or cancels already-issued database/network work.
+
+## Prometheus and readiness
+
+`MetricsConfig` binds a **separate loopback-only listener**, default `127.0.0.1:9090`. Public/wildcard addresses are rejected. The listener accepts `GET` and `HEAD`; it is independent of application routes and middleware.
+
+| Path | Meaning |
+| --- | --- |
+| `/live` | Supervisor listener is alive. |
+| `/ready` | HTTP 200 only while all workers are ready; 503 during drain/failure. |
+| `/metrics` | Prometheus text exposition aggregated across ready workers. |
+
+If `bearerToken` is set, every endpoint requires `Authorization: Bearer …`. Tokens must be 32–4,096 printable non-space characters and are compared without content-dependent early exits. Read the token from a secret environment variable rather than source control. Loopback is host-local, not user-isolated; use authentication on shared machines. For remote scraping use a trusted authenticated TLS proxy or SSH tunnel. A container's loopback is inside its own network namespace; a host Prometheus process cannot directly scrape it through a published wildcard listener.
+
+The metrics listener caps concurrent requests at four. Concurrent scrapes share a bounded worker snapshot request. A stalled worker makes the scrape return 503 instead of fabricating zeros. Labels are fixed status classes; metrics never use user-supplied paths, IDs, email addresses, tenant IDs, or arbitrary headers.
+
+| Metric | Type | Notes |
+| --- | --- | --- |
+| `laravel_dart_workers` | Gauge | Configured worker count. |
+| `laravel_dart_workers_ready` | Gauge | Ready workers; zero while draining/failing. |
+| `laravel_dart_http_requests_total` | Counter | Completed HTTP requests. |
+| `laravel_dart_http_requests_active` | Gauge | Currently admitted HTTP handlers. |
+| `laravel_dart_http_requests_peak` | Gauge | Sum of per-worker historical peaks, not simultaneous process peak. |
+| `laravel_dart_http_overloaded_total` | Counter | Rejected admission/drain requests. |
+| `laravel_dart_http_responses_total{status="2xx"}` | Counter | Fixed classes: aborted, 1xx, 2xx, 3xx, 4xx, 5xx. |
+| `laravel_dart_http_request_duration_seconds` | Histogram | Cumulative buckets, sum, and count. |
+
+Scraping does not add application request counts. Counters belong to the lifetime of the worker group; they are not stored across restarts. CPU and memory measurements belong to the process benchmark/deployment instrumentation, not these HTTP counters.
+
+## Verification
+
+```bash
+dart test test/supervisor_test.dart test/broadcast_runtime_test.dart --concurrency=1
+dart build cli --target tool/runtime_smoke.dart --output build/runtime-smoke
+./build/runtime-smoke/bundle/bin/runtime_smoke
+```
+
+The tests cover two workers receiving traffic, aggregation and metrics authentication, validation of limits, readiness during drain, handler-before-provider ordering, idle keep-alive sockets, WebSocket close/cleanup, startup failure/timeout, fatal worker errors, and bounded shutdown of a stuck handler. The native smoke starts a two-worker server, scrapes aggregated metrics, sends SIGTERM during an accepted request, verifies the response and exit status, and confirms that a fatal worker crash exits nonzero.
+
+The broadcast regression verifies that overlapping publication closes a busy peer using the private application code `4001`. Dart's WebSocket implementation reserves `1013`; silently swallowing that close error could otherwise leave a dropped peer's connection open.
+
+## Benchmarking
+
+```bash
+dart run tool/benchmark.dart http://127.0.0.1:8080/up 10000 32
+```
+
+The original loopback harness uses 50 warm-up requests followed by a fixed count of requests. It reports throughput, errors, p50/p95/p99 latency, and the **load generator's RSS**, not the server's. See [benchmarks](benchmarks.md) for the comparative harness and its exact evidence. Shared CI runners and same-host load generation are smoke measurements; they do not establish sustained production capacity or language superiority.
+
+## Primary runtime references
+
+- [Dart shared HTTP binding](https://api.dart.dev/dart-io/HttpServer/bind.html)
+- [Dart HTTP server close semantics](https://api.dart.dev/dart-io/HttpServer/close.html)
+- [Dart isolate spawning and sendable state](https://api.dart.dev/dart-isolate/Isolate/spawn.html)

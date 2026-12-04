@@ -28,7 +28,9 @@ abstract final class Casts {
     if (value is String) {
       final normalized = value.replaceFirst(' ', 'T');
       final hasOffset = RegExp(r'(Z|[+-]\d\d:?\d\d)$').hasMatch(normalized);
-      final parsed = DateTime.tryParse(hasOffset ? normalized : normalized + 'Z');
+      final parsed = DateTime.tryParse(
+        hasOffset ? normalized : normalized + 'Z',
+      );
       if (parsed != null) return parsed.toUtc();
     }
     throw const FormatException('Invalid timestamp column.');

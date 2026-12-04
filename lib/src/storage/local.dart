@@ -8,7 +8,8 @@ import 'disk.dart';
 /// local process that can race filesystem changes. Never share the directory
 /// with untrusted local writers or serve it directly through a web server.
 final class LocalDisk implements StorageDisk {
-  LocalDisk(String root, {this.maxBytes = 8388608}) : _directory = Directory(root).absolute {
+  LocalDisk(String root, {this.maxBytes = 8388608})
+    : _directory = Directory(root).absolute {
     if (root.trim().isEmpty || maxBytes < 1 || maxBytes > 67108864) {
       throw ArgumentError('Invalid local storage configuration.');
     }
@@ -16,24 +17,32 @@ final class LocalDisk implements StorageDisk {
   final Directory _directory;
   final int maxBytes;
   Future<String>? _resolved;
-  String _join(String parent, String part) => parent + Platform.pathSeparator + part;
+  String _join(String parent, String part) =>
+      parent + Platform.pathSeparator + part;
 
   Future<String> _root() => _resolved ??= _initialize();
 
   Future<String> _initialize() async {
-    final type = await FileSystemEntity.type(_directory.path, followLinks: false);
+    final type = await FileSystemEntity.type(
+      _directory.path,
+      followLinks: false,
+    );
     if (type == FileSystemEntityType.notFound) {
       await _directory.create(recursive: true);
     } else if (type != FileSystemEntityType.directory) {
       throw const StorageFailure();
     }
-    if (await FileSystemEntity.type(_directory.path, followLinks: false) != FileSystemEntityType.directory) {
+    if (await FileSystemEntity.type(_directory.path, followLinks: false) !=
+        FileSystemEntityType.directory) {
       throw const StorageFailure();
     }
     return _directory.resolveSymbolicLinks();
   }
 
-  Future<String?> _path(List<String> parts, {required bool createParents}) async {
+  Future<String?> _path(
+    List<String> parts, {
+    required bool createParents,
+  }) async {
     var current = await _root();
     for (final part in parts.take(parts.length - 1)) {
       current = _join(current, part);
@@ -44,13 +53,15 @@ final class LocalDisk implements StorageDisk {
       } else if (type != FileSystemEntityType.directory) {
         throw const StorageFailure();
       }
-      if (await FileSystemEntity.type(current, followLinks: false) != FileSystemEntityType.directory) {
+      if (await FileSystemEntity.type(current, followLinks: false) !=
+          FileSystemEntityType.directory) {
         throw const StorageFailure();
       }
     }
     final target = _join(current, parts.last);
     final type = await FileSystemEntity.type(target, followLinks: false);
-    if (type == FileSystemEntityType.notFound) return createParents ? target : null;
+    if (type == FileSystemEntityType.notFound)
+      return createParents ? target : null;
     if (type != FileSystemEntityType.file) throw const StorageFailure();
     return target;
   }
@@ -75,8 +86,11 @@ final class LocalDisk implements StorageDisk {
       throw const StorageFailure();
     } finally {
       if (temporary != null) {
-        try { await temporary.delete(recursive: true); }
-        on FileSystemException { /* Orphan temp directories require maintenance. */ }
+        try {
+          await temporary.delete(recursive: true);
+        } on FileSystemException {
+          /* Orphan temp directories require maintenance. */
+        }
       }
     }
   }
@@ -103,8 +117,11 @@ final class LocalDisk implements StorageDisk {
   @override
   Future<bool> exists(String key) async {
     final parts = StorageKey.parse(key);
-    try { return await _path(parts, createParents: false) != null; }
-    on FileSystemException { throw const StorageFailure(); }
+    try {
+      return await _path(parts, createParents: false) != null;
+    } on FileSystemException {
+      throw const StorageFailure();
+    }
   }
 
   @override
@@ -115,6 +132,8 @@ final class LocalDisk implements StorageDisk {
       if (path == null) return false;
       await File(path).delete();
       return true;
-    } on FileSystemException { throw const StorageFailure(); }
+    } on FileSystemException {
+      throw const StorageFailure();
+    }
   }
 }

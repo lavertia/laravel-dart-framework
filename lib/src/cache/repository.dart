@@ -10,7 +10,8 @@ import 'store.dart';
 /// coalesced only within this repository/isolate; no distributed lock.
 final class CacheRepository {
   CacheRepository(this.store, {this.maxLoads = 256}) {
-    if (maxLoads < 1 || maxLoads > 1024) throw ArgumentError('Invalid cache loader limit.');
+    if (maxLoads < 1 || maxLoads > 1024)
+      throw ArgumentError('Invalid cache loader limit.');
   }
   final CacheStore store;
   final int maxLoads;
@@ -20,15 +21,23 @@ final class CacheRepository {
     final raw = await store.get(key);
     return raw == null ? null : jsonDecode(raw);
   }
+
   Future<T?> read<T>(String key, T Function(Object) decode) async {
     final value = await get(key);
     return value == null ? null : decode(value);
   }
-  Future<void> put(String key, Object value, Duration ttl) => store.put(key, jsonEncode(value), ttl);
-  Future<bool> add(String key, Object value, Duration ttl) => store.add(key, jsonEncode(value), ttl);
+
+  Future<void> put(String key, Object value, Duration ttl) =>
+      store.put(key, jsonEncode(value), ttl);
+  Future<bool> add(String key, Object value, Duration ttl) =>
+      store.add(key, jsonEncode(value), ttl);
   Future<bool> forget(String key) => store.forget(key);
 
-  Future<Object> remember(String key, Duration ttl, Future<Object> Function() load) async {
+  Future<Object> remember(
+    String key,
+    Duration ttl,
+    Future<Object> Function() load,
+  ) async {
     CacheRules.key(key);
     CacheRules.ttlMs(ttl);
     final cached = await get(key);
@@ -42,7 +51,11 @@ final class CacheRepository {
       return result;
     });
     _loading[key] = future;
-    try { return await future; } finally { _loading.remove(key); }
+    try {
+      return await future;
+    } finally {
+      _loading.remove(key);
+    }
   }
 }
 

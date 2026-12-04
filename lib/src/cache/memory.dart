@@ -9,9 +9,15 @@ final class _Entry {
 /// Isolate-local bounded LRU. TTL is absolute since insertion, not sliding.
 /// Mutations contain no await points and are atomic in this isolate only.
 final class MemoryCacheStore implements CacheStore {
-  MemoryCacheStore({this.maxEntries = 1024, this.maxBytes = 16777216,
-      DateTime Function()? clock}) : _clock = clock ?? DateTime.now {
-    if (maxEntries < 1 || maxEntries > 100000 || maxBytes < 1 || maxBytes > 268435456) {
+  MemoryCacheStore({
+    this.maxEntries = 1024,
+    this.maxBytes = 16777216,
+    DateTime Function()? clock,
+  }) : _clock = clock ?? DateTime.now {
+    if (maxEntries < 1 ||
+        maxEntries > 100000 ||
+        maxBytes < 1 ||
+        maxBytes > 268435456) {
       throw ArgumentError('Invalid memory cache limits.');
     }
   }
@@ -49,7 +55,8 @@ final class MemoryCacheStore implements CacheStore {
     final expires = _now + CacheRules.ttlMs(ttl);
     // Key plus UTF-8 value length, not total Dart object memory.
     final weight = bytes + key.length;
-    if (weight > maxBytes) throw ArgumentError('Entry exceeds memory cache budget.');
+    if (weight > maxBytes)
+      throw ArgumentError('Entry exceeds memory cache budget.');
     _remove(key);
     _items[key] = _Entry(value, expires, weight);
     _bytes += weight;

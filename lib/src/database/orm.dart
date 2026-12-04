@@ -14,7 +14,7 @@ abstract class ModelObserver {
 
 final class ModelChange {
   ModelChange(this.operation, this.table, this.id, Iterable<String> columns)
-      : columns = Set.unmodifiable(columns);
+    : columns = Set.unmodifiable(columns);
   final ModelOperation operation;
   final String table;
   final Object? id;
@@ -34,9 +34,9 @@ final class Model<T> {
     this.timestamps = false,
     Map<String, Object> scope = const {},
     Iterable<ModelObserver> observers = const [],
-  })  : fillable = Set.unmodifiable(fillable),
-        scope = Map.unmodifiable(scope),
-        observers = List.unmodifiable(observers) {
+  }) : fillable = Set.unmodifiable(fillable),
+       scope = Map.unmodifiable(scope),
+       observers = List.unmodifiable(observers) {
     quoteIdentifier(table);
     quoteIdentifier(primaryKey);
     final reserved = _reserved;
@@ -49,7 +49,9 @@ final class Model<T> {
     for (final entry in this.scope.entries) {
       quoteIdentifier(entry.key);
       if (reserved.contains(entry.key) ||
-          (entry.value is! String && entry.value is! int && entry.value is! bool)) {
+          (entry.value is! String &&
+              entry.value is! int &&
+              entry.value is! bool)) {
         throw ArgumentError('Invalid model scope.');
       }
     }
@@ -104,8 +106,11 @@ final class OrmQuery<T> {
 
   DatabaseSession get session => _query.session;
 
-  OrmQuery<T> where(String column, Object? value,
-          {Comparison comparison = Comparison.equal}) =>
+  OrmQuery<T> where(
+    String column,
+    Object? value, {
+    Comparison comparison = Comparison.equal,
+  }) =>
       OrmQuery._(_query.where(column, value, comparison: comparison), _decode);
 
   OrmQuery<T> whereIn(String column, Iterable<Object> values) =>
@@ -114,7 +119,8 @@ final class OrmQuery<T> {
   OrmQuery<T> whereBetween(String column, Object lower, Object upper) =>
       OrmQuery._(_query.whereBetween(column, lower, upper), _decode);
 
-  OrmQuery<T> whereHas<C>(Model<C> related, {
+  OrmQuery<T> whereHas<C>(
+    Model<C> related, {
     required String localKey,
     required String foreignKey,
     QueryBuilder Function(QueryBuilder)? constraints,
@@ -124,8 +130,11 @@ final class OrmQuery<T> {
     final base = related.rows(session);
     final query = constraints == null ? base : constraints(base);
     // Trusted application code supplies constraints; never use external keys.
-    if (!identical(query.session, session) || query.tableName != related.table) {
-      throw ArgumentError('Relation constraint must keep the same session and table.');
+    if (!identical(query.session, session) ||
+        query.tableName != related.table) {
+      throw ArgumentError(
+        'Relation constraint must keep the same session and table.',
+      );
     }
     // Reapply model scope/soft-delete visibility even if the callback replaced
     // the base query. Duplicate equality predicates are harmless but avoid
@@ -160,7 +169,12 @@ final class OrmQuery<T> {
 
   Future<Page<T>> paginate({int page = 1, int perPage = 25}) async {
     final result = await _query.paginate(page: page, perPage: perPage);
-    return Page(result.items.map(_decode), result.total, result.page, result.perPage);
+    return Page(
+      result.items.map(_decode),
+      result.total,
+      result.page,
+      result.perPage,
+    );
   }
 }
 
@@ -177,19 +191,29 @@ final class Repository<T> {
   Future<T?> find(Object id, {bool withTrashed = false}) =>
       query(withTrashed: withTrashed).where(model.primaryKey, id).first();
 
-  Future<R> _observe<R>(ModelOperation operation, Object? id, Iterable<String> columns,
-      Future<R> Function(DatabaseSession) action, bool Function(R) changed) async {
+  Future<R> _observe<R>(
+    ModelOperation operation,
+    Object? id,
+    Iterable<String> columns,
+    Future<R> Function(DatabaseSession) action,
+    bool Function(R) changed,
+  ) async {
     final observers = model.observers;
     if (observers.isEmpty) return action(session);
     final event = ModelChange(operation, model.table, id, columns);
     Future<R> run(DatabaseSession tx) async {
-      for (final observer in observers) { await observer.before(event, tx); }
+      for (final observer in observers) {
+        await observer.before(event, tx);
+      }
       final result = await action(tx);
       if (changed(result)) {
-        for (final observer in observers) { await observer.after(event, tx); }
+        for (final observer in observers) {
+          await observer.after(event, tx);
+        }
       }
       return result;
     }
+
     final current = session;
     if (current is DatabaseConnection) return current.transaction(run);
     return run(current);
@@ -202,8 +226,13 @@ final class Repository<T> {
       attributes['created_at'] = now;
       attributes['updated_at'] = now;
     }
-    return _observe<T>(ModelOperation.create, null, attributes.keys, (tx) async {
-      final row = await QueryBuilder(tx, model.table).insert(attributes, returningKey: model.primaryKey);
+    return _observe<T>(ModelOperation.create, null, attributes.keys, (
+      tx,
+    ) async {
+      final row = await QueryBuilder(
+        tx,
+        model.table,
+      ).insert(attributes, returningKey: model.primaryKey);
       return model.decode(row);
     }, (_) => true);
   }
@@ -211,7 +240,9 @@ final class Repository<T> {
   Future<bool> update(Object id, Map<String, Object?> values) async {
     final attributes = model._attributes(values);
     if (model.timestamps) attributes['updated_at'] = DateTime.now().toUtc();
-    return _observe<bool>(ModelOperation.update, id, attributes.keys, (tx) async {
+    return _observe<bool>(ModelOperation.update, id, attributes.keys, (
+      tx,
+    ) async {
       Future<bool> updateLocked(DatabaseSession inner) async {
         final query = model.rows(inner).where(model.primaryKey, id);
         if (dialectOf(inner) == SqlDialect.mysql) {
@@ -221,6 +252,7 @@ final class Repository<T> {
         }
         return await query.update(attributes) == 1;
       }
+
       if (dialectOf(tx) == SqlDialect.mysql && tx is DatabaseConnection) {
         return tx.transaction(updateLocked);
       }
@@ -234,33 +266,54 @@ final class Repository<T> {
       'deleted_at': now,
       if (model.timestamps) 'updated_at': now,
     };
-    return _observe<bool>(ModelOperation.delete, id, model.softDeletes ? attributes.keys : [], (tx) async {
-      final query = model.rows(tx).where(model.primaryKey, id);
-      if (!model.softDeletes) return await query.delete() == 1;
-      return await query.update(attributes) == 1;
-    }, (value) => value);
+    return _observe<bool>(
+      ModelOperation.delete,
+      id,
+      model.softDeletes ? attributes.keys : [],
+      (tx) async {
+        final query = model.rows(tx).where(model.primaryKey, id);
+        if (!model.softDeletes) return await query.delete() == 1;
+        return await query.update(attributes) == 1;
+      },
+      (value) => value,
+    );
   }
 
   QueryBuilder _trashed(DatabaseSession tx, Object id) {
-    if (!model.softDeletes) throw StateError('Model does not use soft deletes.');
-    return model.rows(tx, withTrashed: true).where(model.primaryKey, id)
+    if (!model.softDeletes)
+      throw StateError('Model does not use soft deletes.');
+    return model
+        .rows(tx, withTrashed: true)
+        .where(model.primaryKey, id)
         .where('deleted_at', null, comparison: Comparison.notEqual);
   }
 
   Future<bool> restore(Object id) async {
-    if (!model.softDeletes) throw StateError('Model does not use soft deletes.');
+    if (!model.softDeletes)
+      throw StateError('Model does not use soft deletes.');
     final attributes = <String, Object?>{
       'deleted_at': null,
       if (model.timestamps) 'updated_at': DateTime.now().toUtc(),
     };
-    return _observe<bool>(ModelOperation.restore, id, attributes.keys,
-        (tx) async => await _trashed(tx, id).update(attributes) == 1, (value) => value);
+    return _observe<bool>(
+      ModelOperation.restore,
+      id,
+      attributes.keys,
+      (tx) async => await _trashed(tx, id).update(attributes) == 1,
+      (value) => value,
+    );
   }
 
   /// Only an already soft-deleted row can be permanently deleted.
   Future<bool> forceDelete(Object id) async {
-    if (!model.softDeletes) throw StateError('Model does not use soft deletes.');
-    return _observe<bool>(ModelOperation.forceDelete, id, [],
-        (tx) async => await _trashed(tx, id).delete() == 1, (value) => value);
+    if (!model.softDeletes)
+      throw StateError('Model does not use soft deletes.');
+    return _observe<bool>(
+      ModelOperation.forceDelete,
+      id,
+      [],
+      (tx) async => await _trashed(tx, id).delete() == 1,
+      (value) => value,
+    );
   }
 }

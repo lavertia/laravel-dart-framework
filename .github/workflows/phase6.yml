@@ -1,0 +1,53 @@
+name: Phase 6 portability and benchmarks
+on:
+  push:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  macos:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15-intel, macos-15]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dart-lang/setup-dart@v1
+        with:
+          sdk: '3.14.2'
+      - run: dart pub get --enforce-lockfile
+      - run: dart analyze
+      - run: dart test --concurrency=1
+      - run: dart build cli --target=bin/sqlite_smoke.dart --output=build/sqlite
+      - run: ./build/sqlite/bundle/bin/sqlite_smoke
+      - run: dart build cli --target=tool/runtime_smoke.dart --output=build/runtime-smoke
+      - run: ./build/runtime-smoke/bundle/bin/runtime_smoke
+  benchmarks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dart-lang/setup-dart@v1
+        with:
+          sdk: '3.14.2'
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.27.4'
+          cache: false
+      - name: Prepare Rust and PHP reference runtimes
+        run: |
+          rustup toolchain install 1.100.1 --profile minimal
+          rustup default 1.100.1
+          php -v
+      - run: dart pub get --enforce-lockfile
+      - run: dart build cli --target=bin/benchmark_server.dart --output=build/benchmark-server
+      - run: dart compile exe tool/benchmark.dart -o build/benchmark-client
+      - run: go build -o build/benchmark-go benchmarks/go/main.go
+      - run: cargo build --release --locked --manifest-path benchmarks/rust/Cargo.toml
+      - name: Record comparison and resource measurements
+        run: python3 benchmarks/run.py --requests 1000 --concurrency 8,32 --repeats 2
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: phase6-benchmark-results
+          path: benchmarks/results/

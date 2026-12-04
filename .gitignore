@@ -2,5 +2,9 @@
 build/
 coverage/
 /server
-pubspec.lock
 .env
+
+/benchmarks/results/
+/benchmarks/rust/target/
+
+__pycache__/

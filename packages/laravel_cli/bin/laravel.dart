@@ -8,7 +8,9 @@ Future<void> main(List<String> arguments) async {
   try {
     var directory = Directory(await Directory.current.resolveSymbolicLinks());
     while (true) {
-      final marker = File(directory.path + Platform.pathSeparator + '.laravel-dart');
+      final marker = File(
+        directory.path + Platform.pathSeparator + '.laravel-dart',
+      );
       final type = await FileSystemEntity.type(marker.path, followLinks: false);
       if (type != FileSystemEntityType.notFound) {
         if (type != FileSystemEntityType.file ||
@@ -18,9 +20,16 @@ Future<void> main(List<String> arguments) async {
           exitCode = 2;
           return;
         }
-        final artisan = File(directory.path + Platform.pathSeparator + 'bin' +
-            Platform.pathSeparator + 'artisan.dart');
-        final pubspec = File(directory.path + Platform.pathSeparator + 'pubspec.yaml');
+        final artisan = File(
+          directory.path +
+              Platform.pathSeparator +
+              'bin' +
+              Platform.pathSeparator +
+              'artisan.dart',
+        );
+        final pubspec = File(
+          directory.path + Platform.pathSeparator + 'pubspec.yaml',
+        );
         if (!await artisan.exists() || !await pubspec.exists()) {
           stderr.writeln('Laravel Dart project is incomplete.');
           exitCode = 2;
@@ -28,8 +37,12 @@ Future<void> main(List<String> arguments) async {
         }
         // Never build a shell command. Inherit stdin for password prompts,
         // stdout/stderr for CLI output and the user's project environment.
-        final child = await Process.start('dart', ['run', 'bin/artisan.dart', ...arguments],
-            workingDirectory: directory.path, mode: ProcessStartMode.inheritStdio);
+        final child = await Process.start(
+          'dart',
+          ['run', 'bin/artisan.dart', ...arguments],
+          workingDirectory: directory.path,
+          mode: ProcessStartMode.inheritStdio,
+        );
         exitCode = await child.exitCode;
         return;
       }
@@ -37,7 +50,9 @@ Future<void> main(List<String> arguments) async {
       if (parent.path == directory.path) break;
       directory = parent;
     }
-    stderr.writeln('No Laravel Dart project found. Run inside a trusted project containing .laravel-dart.');
+    stderr.writeln(
+      'No Laravel Dart project found. Run inside a trusted project containing .laravel-dart.',
+    );
     exitCode = 2;
   } on ProcessException {
     stderr.writeln('Unable to launch Dart. Ensure the Dart SDK is on PATH.');

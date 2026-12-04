@@ -14,8 +14,12 @@ final class JoinColumn {
 /// Read-only two-table join with explicit aliases, equality key and bound
 /// predicates. This is trusted low-level SQL, not an automatically scoped ORM.
 final class JoinQuery {
-  JoinQuery(this.session, this.leftTable, this.rightTable, {
-    required this.leftKey, required this.rightKey,
+  JoinQuery(
+    this.session,
+    this.leftTable,
+    this.rightTable, {
+    required this.leftKey,
+    required this.rightKey,
     this.type = JoinType.inner,
     required Iterable<JoinColumn> columns,
     this.limit = 100,
@@ -27,9 +31,12 @@ final class JoinQuery {
     for (final column in this.columns) {
       _quote(column.name);
       _quote(column.alias);
-      if (!aliases.add(column.alias)) throw ArgumentError('Duplicate join projection alias.');
+      if (!aliases.add(column.alias))
+        throw ArgumentError('Duplicate join projection alias.');
     }
-    for (final name in [leftTable, rightTable, leftKey, rightKey]) { _quote(name); }
+    for (final name in [leftTable, rightTable, leftKey, rightKey]) {
+      _quote(name);
+    }
   }
 
   final DatabaseSession session;
@@ -38,13 +45,16 @@ final class JoinQuery {
   final List<JoinColumn> columns;
   final int limit;
 
-  String _quote(String name) => quoteIdentifier(name, dialect: dialectOf(session));
+  String _quote(String name) =>
+      quoteIdentifier(name, dialect: dialectOf(session));
   String _column(JoinSide side, String name) =>
       (side == JoinSide.left ? 'l.' : 'r.') + _quote(name);
 
-  SqlQuery compile({Map<String, Object?> leftWhere = const {},
-      Map<String, Object?> rightWhere = const {},
-      String? orderByLeft}) {
+  SqlQuery compile({
+    Map<String, Object?> leftWhere = const {},
+    Map<String, Object?> rightWhere = const {},
+    String? orderByLeft,
+  }) {
     final params = <Object?>[];
     final filters = <String>[];
     void add(JoinSide side, Map<String, Object?> conditions) {
@@ -54,29 +64,56 @@ final class JoinQuery {
           filters.add(column + ' IS NULL');
         } else {
           params.add(entry.value);
-          filters.add(column + ' = ' + dialectOf(session).parameter(params.length));
+          filters.add(
+            column + ' = ' + dialectOf(session).parameter(params.length),
+          );
         }
       }
     }
+
     add(JoinSide.left, leftWhere);
     add(JoinSide.right, rightWhere);
-    final sql = StringBuffer('SELECT ' + columns.map((column) =>
-        _column(column.side, column.name) + ' AS ' + _quote(column.alias)).join(', ') +
-        ' FROM ' + _quote(leftTable) + ' AS l ' +
-        (type == JoinType.left ? 'LEFT JOIN ' : 'INNER JOIN ') +
-        _quote(rightTable) + ' AS r ON ' +
-        _column(JoinSide.left, leftKey) + ' = ' + _column(JoinSide.right, rightKey));
+    final sql = StringBuffer(
+      'SELECT ' +
+          columns
+              .map(
+                (column) =>
+                    _column(column.side, column.name) +
+                    ' AS ' +
+                    _quote(column.alias),
+              )
+              .join(', ') +
+          ' FROM ' +
+          _quote(leftTable) +
+          ' AS l ' +
+          (type == JoinType.left ? 'LEFT JOIN ' : 'INNER JOIN ') +
+          _quote(rightTable) +
+          ' AS r ON ' +
+          _column(JoinSide.left, leftKey) +
+          ' = ' +
+          _column(JoinSide.right, rightKey),
+    );
     if (filters.isNotEmpty) sql.write(' WHERE ' + filters.join(' AND '));
-    if (orderByLeft != null) sql.write(' ORDER BY ' + _column(JoinSide.left, orderByLeft));
+    if (orderByLeft != null)
+      sql.write(' ORDER BY ' + _column(JoinSide.left, orderByLeft));
     params.add(limit);
     sql.write(' LIMIT ' + dialectOf(session).parameter(params.length));
     return SqlQuery(sql.toString(), params);
   }
 
-  Future<List<Row>> get({Map<String, Object?> leftWhere = const {},
-      Map<String, Object?> rightWhere = const {},
-      String? orderByLeft}) async {
-    final query = compile(leftWhere: leftWhere, rightWhere: rightWhere, orderByLeft: orderByLeft);
-    return (await session.execute(query.sql, parameters: query.parameters)).rows;
+  Future<List<Row>> get({
+    Map<String, Object?> leftWhere = const {},
+    Map<String, Object?> rightWhere = const {},
+    String? orderByLeft,
+  }) async {
+    final query = compile(
+      leftWhere: leftWhere,
+      rightWhere: rightWhere,
+      orderByLeft: orderByLeft,
+    );
+    return (await session.execute(
+      query.sql,
+      parameters: query.parameters,
+    )).rows;
   }
 }
