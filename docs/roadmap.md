@@ -12,7 +12,7 @@
 | 3A | Argon2id, persistent hashed bearer tokens, request-local principals and authorization policies | Implemented; [CI passed](https://github.com/lavertia/laravel-dart-framework/actions/runs/47295113442) on 0.7.0-dev.1 |
 | 3B | SQL identity provider, role permissions, registration/login, password change/reset, email verification, session cookies, CSRF, shared SQL rate limits | Implemented; [CI passed](https://github.com/lavertia/laravel-dart-framework/actions/runs/47297076143) on 0.8.0-dev.1 |
 | 4A | Cache contract, memory LRU, Redis TLS client, atomic add, JSON cache repository and lifecycle | Implemented; [CI passed](https://github.com/lavertia/laravel-dart-framework/actions/runs/47297352911) on 0.9.0-dev.1 |
-| 4B | Durable jobs, queue workers, events, scheduler and workflows | Planned |
+| 4B | SQL/Redis queues, workers, retries, lease recovery, failed jobs, local/queued events, UTC interval scheduler and checkpointed sequential workflows | Implemented; CI pending |
 | 5 | Storage, mail, notifications, Inertia, WebSockets, codegen | Planned |
 | 6 | Multi-isolate runtime, observability, benchmarks, security audit | Planned |
 

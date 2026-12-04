@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.10.0-dev.1
+
+- Add SQL and Redis job queues, atomic reservation and lease fencing, delayed jobs, retries/backoff, failed inspection/retry/prune, registered AOT-safe handlers and worker CLI.
+- Add local and queued events, deterministic UTC interval scheduling and sequential workflow checkpoints. Delivery is at least once; cooperative timeouts, idempotent effects and terminal retention are explicit. CI pending.
+
 ## 0.9.0-dev.1
 
 - Phase 4A: CacheStore contract, bounded isolate-local memory LRU, Redis client with TLS verification/authentication and bounded serialized commands, Redis namespaced TTL cache, atomic add, JSON cache repository and service provider.
