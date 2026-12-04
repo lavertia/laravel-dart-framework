@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.9.0-dev.1
+
+- Phase 4A: CacheStore contract, bounded isolate-local memory LRU, Redis client with TLS verification/authentication and bounded serialized commands, Redis namespaced TTL cache, atomic add, JSON cache repository and service provider.
+- Redis 8 TLS integration and native smoke tests added; CI pending. Durable queues/events/scheduler/workflows remain planned.
+
 ## 0.8.0-dev.1
 
 - Add SQL identity provider, role permissions, registration/login, password change/reset and single-use email verification proofs, security-stamp revocation, separate session cookies, Origin/CSRF checks and atomic shared SQL rate limits.

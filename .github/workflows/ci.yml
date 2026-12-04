@@ -71,6 +71,35 @@ jobs:
           done
           test "$ready" = true
           echo "MYSQL_SSL_CA=$tls/ca.pem" >> "$GITHUB_ENV"
+      - name: Start Redis with trusted TLS
+        shell: bash
+        run: |
+          set -eu
+          tls="$RUNNER_TEMP/mysql-tls"
+          docker run -d --name lavertia-redis-ci -p 127.0.0.1:6379:6379 \
+            -v "$tls/server:/tls:ro" redis:8-alpine \
+            redis-server --port 0 --tls-port 6379 \
+            --tls-cert-file /tls/server.pem --tls-key-file /tls/server-key.pem \
+            --tls-ca-cert-file /tls/ca.pem --tls-auth-clients no \
+            --requirepass local_ci_redis
+          ready=false
+          for attempt in $(seq 1 30); do
+            if docker exec lavertia-redis-ci redis-cli --tls --cacert /tls/ca.pem -h 127.0.0.1 -a local_ci_redis ping 2>/dev/null | grep -q PONG; then
+              ready=true
+              break
+            fi
+            sleep 1
+          done
+          test "$ready" = true
+          {
+            echo "RUN_REDIS_TESTS=1"
+            echo "REDIS_HOST=127.0.0.1"
+            echo "REDIS_PORT=6379"
+            echo "REDIS_TLS=true"
+            echo "REDIS_PASSWORD=local_ci_redis"
+            echo "REDIS_SSL_CA=$tls/ca.pem"
+            echo "REDIS_NAMESPACE=framework_ci"
+          } >> "$GITHUB_ENV"
       - run: dart pub get
       - run: dart analyze
       - run: dart test --concurrency=1
@@ -81,6 +110,11 @@ jobs:
       - run: ./build/sqlite/bundle/bin/sqlite_smoke
       - run: dart build cli --target=bin/auth_smoke.dart --output=build/auth
       - run: ./build/auth/bundle/bin/auth_smoke
+      - run: dart build cli --target=bin/cache_smoke.dart --output=build/cache
+      - run: ./build/cache/bundle/bin/cache_smoke
+      - name: Remove Redis container
+        if: always()
+        run: docker rm -f lavertia-redis-ci || true
       - name: Remove MySQL container
         if: always()
         run: docker rm -f lavertia-mysql-ci || true
