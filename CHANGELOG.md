@@ -4,7 +4,7 @@
 
 - Phase 2A: PostgreSQL driver/pool, named database manager, explicit transactions, immutable parameterized queries, basic schema, transactional migrations, pagination and typed data mapper.
 - Raise minimum Dart SDK to 3.9 to support postgres 3.7.0.
-- Unit and PostgreSQL integration tests added; verification pending.
+- Unit and PostgreSQL 18 integration tests passed, including concurrent migration serialization, DDL rollback, typed CRUD, transaction rollback, provider shutdown and native compilation. [CI evidence](https://github.com/lavertia/laravel-dart-framework/actions/runs/47289723068).
 - MySQL, SQLite and complete ORM remain planned.
 
 ## 0.2.0-dev.1
