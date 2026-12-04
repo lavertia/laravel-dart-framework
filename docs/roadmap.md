@@ -10,12 +10,16 @@
 | 2C.2 | MySQL driver and nontransactional DDL migration strategy | Implemented; [CI passed](https://github.com/lavertia/laravel-dart-framework/actions/runs/47295113442) on 0.7.0-dev.1 |
 | 2C.3 | Transactional model observers, generators, casts, two-level eager loading, joins, aggregates and whereHas | Implemented; [CI passed](https://github.com/lavertia/laravel-dart-framework/actions/runs/47295113442) on 0.7.0-dev.1 |
 | 3A | Argon2id, persistent hashed bearer tokens, request-local principals and authorization policies | Implemented; [CI passed](https://github.com/lavertia/laravel-dart-framework/actions/runs/47295113442) on 0.7.0-dev.1 |
-| 3B | SQL identity provider, role permissions, registration/login, password change/reset, email verification, session cookies, CSRF, shared SQL rate limits | Implemented; CI pending |
-| 4A | Cache contract, memory LRU, Redis TLS client, atomic add, JSON cache repository and lifecycle | Implemented; CI pending |
+| 3B | SQL identity provider, role permissions, registration/login, password change/reset, email verification, session cookies, CSRF, shared SQL rate limits | Implemented; [CI passed](https://github.com/lavertia/laravel-dart-framework/actions/runs/47297076143) on 0.8.0-dev.1 |
+| 4A | Cache contract, memory LRU, Redis TLS client, atomic add, JSON cache repository and lifecycle | Implemented; [CI passed](https://github.com/lavertia/laravel-dart-framework/actions/runs/47297352911) on 0.9.0-dev.1 |
 | 4B | Durable jobs, queue workers, events, scheduler and workflows | Planned |
 | 5 | Storage, mail, notifications, Inertia, WebSockets, codegen | Planned |
 | 6 | Multi-isolate runtime, observability, benchmarks, security audit | Planned |
 
 Acceptance: documented API, passing unit and integration tests, AOT builds, explicit security threat model, measured performance. Do not claim full parity prematurely.
 
-Phase 2 foundation acceptance: all scoped milestones implemented and verified against PostgreSQL 18, SQLite and MySQL 8.4 over trusted TLS. This closes the planned database/ORM milestone, not complete Eloquent feature parity. Phase 3A started and verified; Phase 3B remains open.
+Phase 2 foundation acceptance: all scoped milestones implemented and verified against PostgreSQL 18, SQLite and MySQL 8.4 over trusted TLS. This closes the planned database/ORM milestone, not complete Eloquent feature parity. Phase 3A and 3B are implemented and verified within the defined identity foundation scope.
+
+Phase 3 acceptance: 50 passing framework tests across three SQL drivers, including password reset races, stamp-based invalidation, roles, HTTP session rotation, CSRF and shared rate limits. Email transport is an application-owned delivery adapter; production mail/outbox, MFA/passkeys, idle timeout, broader identity administration and independent security review remain outside this milestone.
+
+Phase 4A acceptance: 54 passing framework tests and native bundle smoke checks including authenticated Redis 8 over trusted TLS, cross-client atomic add, expiration, namespace separation and bounded memory cache. Phase 4B remains open: durable queues, workers, events, scheduler and workflows.

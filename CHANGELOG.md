@@ -3,12 +3,12 @@
 ## 0.9.0-dev.1
 
 - Phase 4A: CacheStore contract, bounded isolate-local memory LRU, Redis client with TLS verification/authentication and bounded serialized commands, Redis namespaced TTL cache, atomic add, JSON cache repository and service provider.
-- Redis 8 TLS integration and native smoke tests added; CI pending. Durable queues/events/scheduler/workflows remain planned.
+- [CI passed](https://github.com/lavertia/laravel-dart-framework/actions/runs/47297352911): 54 framework tests, real Redis 8 over trusted TLS, namespace isolation, expiration, cross-client atomic add and native cache smoke. Durable queues/events/scheduler/workflows remain planned.
 
 ## 0.8.0-dev.1
 
 - Add SQL identity provider, role permissions, registration/login, password change/reset and single-use email verification proofs, security-stamp revocation, separate session cookies, Origin/CSRF checks and atomic shared SQL rate limits.
-- Optional trusted delivery adapter; no public issuance of recovery credentials or role assignment. CI pending.
+- Optional trusted delivery adapter; no public issuance of recovery credentials or role assignment. [CI passed](https://github.com/lavertia/laravel-dart-framework/actions/runs/47297076143): 50 framework tests, three database engines, reset race and security-stamp invalidation, cookie rotation, CSRF, role enforcement and atomic rate limiting.
 
 ## 0.7.0-dev.1
 
