@@ -13,3 +13,5 @@ WebSocket: BroadcastHub uses native Dart upgrade, explicit trusted browser origi
 Generators: make:controller, make:middleware, make:job, make:listener, make:provider, plus existing model/migration. Static source templates, no reflection, never overwrite; register generated types explicitly. Scope is a foundation, not full Laravel parity.
  
 Framework minimum Dart 3.13 to use the explicit native WebSocket frame-size bound; CLI remains compatible with 3.10.
+
+S3 CI uses a historical MinIO image only in an isolated ephemeral runner, pinned to the original multi-platform manifest digest because the original registry refused anonymous pulls. It is not a production deployment recommendation. S3_SSL_CA optionally supplies a private CA; commands enforce per-disk concurrency and a 30-second operation deadline. No automatic retry after ambiguous writes.

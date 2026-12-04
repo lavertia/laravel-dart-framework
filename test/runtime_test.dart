@@ -35,6 +35,9 @@ void main() {
     final forbidden = await client.request('GET', '/failure');
     expect(forbidden.status, 403);
     expect(forbidden.headers['x-request-id'], isNotEmpty);
+    for (var i = 0; i < 50 && runtime.snapshot()['active'] != 0; i++) {
+      await Future<void>.delayed(const Duration(milliseconds: 10));
+    }
     expect(runtime.snapshot()['requests'], 3);
     expect(runtime.snapshot()['active'], 0);
     expect(runtime.snapshot()['overloaded'], 1);

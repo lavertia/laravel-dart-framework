@@ -8,7 +8,7 @@ import 'disk.dart';
 final class S3Config {
   S3Config({required String endpoint, required this.bucket, required this.region,
     required this.accessKey, required this.secretKey, this.sessionToken,
-    this.maxBytes = 8388608, bool allowInsecureLoopback = false}) : endpoint = Uri.parse(endpoint) {
+    this.maxBytes = 8388608, this.caFile, this.maxConcurrent = 8, bool allowInsecureLoopback = false}) : endpoint = Uri.parse(endpoint) {
     final u = this.endpoint;
     if (!u.hasAuthority || u.host.isEmpty || u.userInfo.isNotEmpty ||
         (u.path.isNotEmpty && u.path != '/') || u.hasQuery || u.hasFragment ||
@@ -16,21 +16,21 @@ final class S3Config {
           ['127.0.0.1', '::1', 'localhost'].contains(u.host))) ||
         !RegExp(r'^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$').hasMatch(bucket) ||
         !RegExp(r'^[a-z0-9-]{1,32}$').hasMatch(region) ||
-        accessKey.isEmpty || secretKey.isEmpty || maxBytes < 1 || maxBytes > 67108864) {
+        accessKey.isEmpty || secretKey.isEmpty || maxBytes < 1 || maxBytes > 67108864 || maxConcurrent < 1 || maxConcurrent > 32) {
       throw const FormatException('Invalid S3 configuration.');
     }
   }
   final Uri endpoint;
   final String bucket, region, accessKey, secretKey;
-  final String? sessionToken;
-  final int maxBytes;
+  final String? sessionToken, caFile;
+  final int maxBytes, maxConcurrent;
   factory S3Config.fromEnvironment(Environment env, {bool local = false}) => S3Config(
     endpoint: env.string('S3_ENDPOINT', fallback: ''),
     bucket: env.string('S3_BUCKET', fallback: ''),
     region: env.string('S3_REGION', fallback: 'us-east-1'),
     accessKey: env.string('S3_ACCESS_KEY', fallback: ''),
     secretKey: env.string('S3_SECRET_KEY', fallback: ''),
-    sessionToken: env.get('S3_SESSION_TOKEN'),
+    sessionToken: env.get('S3_SESSION_TOKEN'), caFile: env.get('S3_SSL_CA'),
     maxBytes: env.integer('STORAGE_MAX_BYTES', fallback: 8388608), allowInsecureLoopback: local);
 }
 
@@ -41,13 +41,27 @@ final class S3Disk implements StorageDisk {
       AWSCredentialsProvider(AWSCredentials(config.accessKey, config.secretKey, config.sessionToken)));
   final S3Config config;
   final AWSSigV4Signer _signer;
+  int _active = 0;
   Uri _uri(String key) => config.endpoint.replace(pathSegments: [config.bucket, ...StorageKey.parse(key)]);
   AWSCredentialScope get _scope => AWSCredentialScope(region: config.region, service: AWSService.s3);
 
   Future<({int status, Uint8List bytes})> _request(AWSHttpMethod method, String key, [List<int>? body]) async {
     final uri = _uri(key);
-    final client = HttpClient()..connectionTimeout = const Duration(seconds: 5)..autoUncompress = false;
+    if (_active >= config.maxConcurrent) throw const StorageFailure();
+    _active++;
+    HttpClient? client;
     try {
+      final context = config.caFile == null ? null : (SecurityContext(withTrustedRoots: true)
+          ..setTrustedCertificates(config.caFile!));
+      final transport = HttpClient(context: context)..connectionTimeout = const Duration(seconds: 5)..autoUncompress = false;
+      client = transport;
+      return await _exchange(transport, method, uri, body).timeout(const Duration(seconds: 30));
+    } catch (_) { throw const StorageFailure(); }
+    finally { client?.close(force: true); _active--; }
+  }
+
+  Future<({int status, Uint8List bytes})> _exchange(HttpClient client, AWSHttpMethod method, Uri uri, List<int>? body) async {
+    {
       final signed = await _signer.sign(AWSHttpRequest(method: method, uri: uri, body: body,
         headers: {if (body != null) 'content-type': 'application/octet-stream'}, followRedirects: false),
         credentialScope: _scope, serviceConfiguration: S3ServiceConfiguration());
@@ -66,8 +80,7 @@ final class S3Disk implements StorageDisk {
         }
       }
       return (status: response.statusCode, bytes: builder.takeBytes());
-    } catch (_) { throw const StorageFailure(); }
-    finally { client.close(force: true); }
+    }
   }
 
   @override

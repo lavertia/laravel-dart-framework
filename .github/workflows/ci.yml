@@ -117,7 +117,7 @@ jobs:
           docker run -d --name ld-minio -p 127.0.0.1:9000:9000 \
             -v "$tls/minio:/certs:ro" \
             -e MINIO_ROOT_USER=local_ci_s3 -e MINIO_ROOT_PASSWORD=local_ci_s3_password \
-            quay.io/minio/minio:RELEASE.2025-04-22T22-12-26Z server /data --certs-dir /certs
+            jcometki/minio@sha256:a1ea29fa28355559ef137d71fc570e508a214ec84ff8083e39bc5428980b015e server /data --certs-dir /certs
           ready=false
           for attempt in $(seq 1 60); do
             if curl -fsS http://127.0.0.1:8025/api/v1/messages >/dev/null && \

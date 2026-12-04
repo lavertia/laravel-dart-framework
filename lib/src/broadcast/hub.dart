@@ -42,7 +42,8 @@ final class BroadcastHub {
 
   Future<Response> join(Request request, String channel, {required ChannelAuthorization authorize}) async {
     _name(channel);
-    if (request.header('origin') != origin.origin || !await authorize()) {
+    if (request.header('origin') != origin.origin ||
+        !await Future<bool>.sync(authorize).timeout(const Duration(seconds: 2), onTimeout: () => false)) {
       throw const HttpFailure(403, 'Forbidden.');
     }
     if (_closed || _peers.length >= maxClients) throw const HttpFailure(503, 'Broadcast unavailable.');
