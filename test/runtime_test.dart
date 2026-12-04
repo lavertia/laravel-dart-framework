@@ -46,8 +46,14 @@ void main() {
   });
 
   test('absolute JSON body read deadline closes slow partial request', () async {
-    final app = Application.configure(runtime: HttpRuntime(bodyTimeout: const Duration(milliseconds: 100)),
-      routes: (r) { r.post('/json', (request) async => Response.json(await request.json())); });
+    final deadline = Completer<int>();
+    final runtime = HttpRuntime(bodyTimeout: const Duration(milliseconds: 100));
+    final app = Application.configure(runtime: runtime, routes: (r) {
+      r.post('/json', (request) async {
+        try { return Response.json(await request.json()); }
+        on HttpFailure catch (error) { deadline.complete(error.status); rethrow; }
+      });
+    });
     final server = await app.serve(port: 0);
     addTearDown(() => app.shutdown(force: true));
     final socket = await Socket.connect('127.0.0.1', server.port);
@@ -55,6 +61,13 @@ void main() {
     final response = utf8.decoder.bind(socket).join();
     socket.write('POST /json HTTP/1.1\r\nHost: localhost\r\nContent-Type: application/json\r\nContent-Length: 100\r\n\r\n{');
     await socket.flush();
-    expect(await response.timeout(const Duration(seconds: 4)), contains('408'));
+    expect(await deadline.future.timeout(const Duration(seconds: 4)), 408);
+    final wire = await response.timeout(const Duration(seconds: 4));
+    // dart:io may close an incomplete request before writing an HTTP response.
+    expect(wire.isEmpty || wire.contains('408'), isTrue);
+    for (var i = 0; i < 50 && runtime.snapshot()['active'] != 0; i++) {
+      await Future<void>.delayed(const Duration(milliseconds: 10));
+    }
+    expect(runtime.snapshot()['active'], 0);
   });
 }

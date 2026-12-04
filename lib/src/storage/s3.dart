@@ -118,7 +118,9 @@ final class S3Disk implements StorageDisk {
   Future<Uri> temporaryUrl(String key, {Duration ttl = const Duration(minutes: 5)}) {
     if (config.endpoint.scheme != 'https' || ttl < const Duration(seconds: 1) ||
         ttl > const Duration(minutes: 15)) throw ArgumentError('Signed URL requires HTTPS and TTL 1s–15m.');
-    return _signer.presign(AWSHttpRequest(method: AWSHttpMethod.get, uri: _uri(key)),
+    final uri = _uri(key);
+    return _signer.presign(AWSHttpRequest(method: AWSHttpMethod.get, uri: uri,
+      headers: {'host': uri.authority}),
       credentialScope: _scope, serviceConfiguration: S3ServiceConfiguration(signPayload: false), expiresIn: ttl);
   }
 }
