@@ -15,7 +15,7 @@
 | 4B | SQL/Redis queues, workers, retries, lease recovery, failed jobs, local/queued events, UTC interval scheduler and checkpointed sequential workflows | Implemented; [CI passed](https://github.com/lavertia/laravel-dart-framework/actions/runs/47300620167) on 0.10.0-dev.1 |
 | 5A | Private local storage, named disks, bounded bytes and atomic file replacement | Implemented; [CI passed](https://github.com/lavertia/laravel-dart-framework/actions/runs/47300795387) on 0.11.0-dev.1 |
 | 5 CLI | Standalone global laravel launcher, local project dispatch | Implemented; CI pending |
-| 5B | Mail, notifications, Inertia, WebSockets and codegen | Planned |
+| 5B | SMTP/identity delivery, SQL/mail notifications, S3, core Inertia v3 protocol, local authorized WebSocket broadcast, code generators | Implemented; CI pending |
 | 6 | Multi-isolate runtime, observability, benchmarks, security audit | Planned |
 
 Acceptance: documented API, passing unit and integration tests, AOT builds, explicit security threat model, measured performance. Do not claim full parity prematurely.

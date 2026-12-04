@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.12.0-dev.1
+
+- Add opt-in SMTP mail and identity delivery, database and mail notification channels, S3 path-style storage with AWS SigV4 and short HTTPS presigned URLs, core Inertia v3 page response protocol, bounded local authorized WebSocket broadcast, and controller/middleware/job/listener/provider generators. CI pending.
+
 ## Unreleased CLI
 
 - Add dependency-free laravel_dart_cli package, executable laravel and nearest project marker resolution. Forward exact arguments to the project's Artisan entrypoint without a shell. CI pending.

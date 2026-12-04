@@ -31,6 +31,29 @@ final class GeneratorCommands {
       ctx.write('Created: ' + file.path);
       return 0;
     }),
+    for (final kind in ['controller', 'middleware', 'job', 'listener', 'provider'])
+      ConsoleCommand('make:' + kind, 'Generate a ' + kind + ': ClassName', (ctx) async {
+        if (ctx.arguments.length != 1 || !_validClass(ctx.arguments.single)) {
+          return _usage(ctx, 'make:' + kind + ' ClassName');
+        }
+        final name = ctx.arguments.single;
+        final body = switch (kind) {
+          'controller' => "import 'package:laravel_dart_framework/laravel.dart';\n\n"
+              'final class ' + name + ' {\n  Response index(Request request) => Response.json({});\n}\n',
+          'middleware' => "import 'package:laravel_dart_framework/laravel.dart';\n\n"
+              'final class ' + name + ' {\n  Middleware get handle => (request, next) => next(request);\n}\n',
+          'job' => "import 'package:laravel_dart_framework/queue.dart';\n\n"
+              'final class ' + name + " {\n  Future<void> handle(JobContext context) async => throw UnimplementedError();\n}\n",
+          'listener' => 'final class ' + name + ' {\n  Future<void> handle(Map<String, Object?> data) async => throw UnimplementedError();\n}\n',
+          _ => "import 'package:laravel_dart_framework/laravel.dart';\n\n"
+              'final class ' + name + ' extends ServiceProvider {\n  const ' + name + '();\n}\n',
+        };
+        final dir = kind == 'controller' || kind == 'middleware'
+            ? 'lib/app/http/' + kind + 's' : 'lib/app/' + kind + 's';
+        final file = await _write(dir, _snake(name) + '.dart', body);
+        ctx.write('Created: ' + file.path);
+        return 0;
+      }),
     ConsoleCommand('make:migration', 'Generate a migration stub: ClassName', (ctx) async {
       if (ctx.arguments.length != 1 || !_validClass(ctx.arguments.single)) {
         return _usage(ctx, 'make:migration ClassName');

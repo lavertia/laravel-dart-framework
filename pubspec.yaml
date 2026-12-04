@@ -1,6 +1,6 @@
 name: laravel_dart_framework
 description: Independent Laravel-inspired server-side Dart framework.
-version: 0.11.0-dev.1
+version: 0.12.0-dev.1
 publish_to: none
 repository: https://github.com/lavertia/laravel-dart-framework
 environment:
@@ -11,5 +11,8 @@ dependencies:
   mysql_dart: 4.0.1
   cryptography: 2.9.0
   redis: 4.1.0
+  mailer: 7.2.0
+  aws_common: ^0.7.13
+  aws_signature_v4: 0.6.11
 dev_dependencies:
   test: ^1.25.0

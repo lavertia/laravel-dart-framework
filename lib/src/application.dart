@@ -176,6 +176,22 @@ final class Application {
       response =
           Response.json({'message': 'Internal server error.'}, status: 500);
     }
+    final upgrade = response.onUpgrade;
+    if (upgrade != null) {
+      if (raw.method != 'GET' || !WebSocketTransformer.isUpgradeRequest(raw)) {
+        response = Response.json({'message': 'Expected WebSocket upgrade.'}, status: 400);
+      } else {
+        try {
+          final socket = await WebSocketTransformer.upgrade(raw,
+              compression: CompressionOptions.compressionOff);
+          try { await upgrade(socket); }
+          catch (_) { await socket.close(1011, 'Connection error'); }
+        } catch (_) {
+          try { await raw.response.close(); } catch (_) {}
+        }
+        return;
+      }
+    }
     try {
       raw.response.statusCode = response.status;
       response.headers.forEach((name, value) => raw.response.headers.set(name, value));

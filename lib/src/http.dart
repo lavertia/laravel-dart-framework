@@ -67,11 +67,12 @@ final class Request {
 }
 
 final class Response {
-  Response._(this.status, this.body, Map<String, String> headers)
+  Response._(this.status, this.body, Map<String, String> headers, {this.onUpgrade})
       : headers = Map.unmodifiable(headers);
 
   final int status;
   final String body;
+  final Future<void> Function(WebSocket)? onUpgrade;
   final Map<String, String> headers;
 
   factory Response.json(Object? value, {int status = 200}) => Response._(
@@ -86,9 +87,15 @@ final class Response {
         {'content-type': 'text/plain; charset=utf-8'},
       );
 
+  factory Response.html(String value, {int status = 200}) => Response._(
+      status, value, {'content-type': 'text/html; charset=utf-8'});
+
+  factory Response.websocket(Future<void> Function(WebSocket) onUpgrade) =>
+      Response._(101, '', {'cache-control': 'no-store'}, onUpgrade: onUpgrade);
+
   Response withHeader(String name, String value) => Response._(
         status,
         body,
-        {...headers, name.toLowerCase(): value},
+        {...headers, name.toLowerCase(): value}, onUpgrade: onUpgrade,
       );
 }
