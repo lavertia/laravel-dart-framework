@@ -10,7 +10,7 @@ import 'platform_configuration_snapshot.dart' show configureFlutterPlatforms;
 const cliVersion = '0.2.0';
 const starterTemplateUrl = 'https://github.com/lavertia/laravel-dart.git';
 // Deliberately immutable. Updating this requires a reviewed source change.
-const starterTemplateRef = '3058bcf111ac4085d7454f151fa4d4af5a721222';
+const starterTemplateRef = '62811b47c5ba595a626059bd773e216355e2b4c5';
 
 typedef CliWriter = void Function(String message);
 
