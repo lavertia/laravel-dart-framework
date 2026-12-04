@@ -7,7 +7,7 @@
 - Service providers, single startup, reverse shutdown and failed-boot rollback.
 - Console commands help, about, route:list, serve and custom command registration.
 - Loopback HTTP TestClient and foundation regression tests.
-- CI verification pending.
+- [CI passed](https://github.com/lavertia/laravel-dart-framework/actions/runs/47288882910) for the Phase 1 code commit: static analysis, tests, native compilation and CLI smoke checks.
 
 ## 0.1.0-dev.1
 
