@@ -21,3 +21,7 @@ The original ModelQuery is retained. New typed models, explicit repositories and
 ## Phase 2C.1 extension
 
 SQLite is now a second supported dialect; see [SQLite and native builds](sqlite.md). Previous PostgreSQL-only statements describe the earlier milestones.
+
+## Phase 2 completion
+
+MySQL 8.4 is supported in addition to PostgreSQL and SQLite. See [MySQL](mysql.md) for nontransactional DDL and TLS, and [advanced ORM](advanced-orm.md) for the portable advanced subset. The earlier PostgreSQL-only sections describe historical milestones.

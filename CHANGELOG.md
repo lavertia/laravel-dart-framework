@@ -4,20 +4,20 @@
 
 - Phase 3A: Argon2id password hashing in bounded isolates; persistent SHA-256-digested opaque tokens with expiration/revocation, subject validation, request-local bearer guard and typed policies.
 - Add portable auth token migration, HTTP authorization tests and native authentication smoke.
-- Verification pending. Password login, account management, distributed rate limiting, sessions and CSRF remain planned.
+- [CI passed](https://github.com/lavertia/laravel-dart-framework/actions/runs/47295113442): 42 tests, three database engines, static analysis, native SQLite and native Argon2id/token smoke. Password login, account management, distributed rate limiting, sessions and CSRF remain planned.
 
 ## 0.6.0-dev.2
 
 - Add correlated whereHas, whereBetween, aggregates and explicit read-only joins.
 - Add storage casts, transactional model observers and nested batched relations.
 - Add no-overwrite Artisan generators for model and migration templates.
-- Phase 2C.3 verification pending.
+- Phase 2C.3 verified on PostgreSQL, SQLite and MySQL in [combined CI](https://github.com/lavertia/laravel-dart-framework/actions/runs/47295113442).
 
 ## 0.6.0-dev.1
 
 - Add MySQL 8.4 driver, prepared parameter binding, pooling, MySQL SQL grammar, and same-transaction insert/read by unique key. Switched from mysql_client_plus to pinned mysql_dart 4.0.1 after integration tests exposed binary-collation text decoding defects.
 - Introduce dirty migration markers and connection-scoped migration lock for nontransactional DDL; reject DDL in normal MySQL transactions.
-- MySQL integration and regression CI pending.
+- MySQL integration and regression CI passed in [combined verification](https://github.com/lavertia/laravel-dart-framework/actions/runs/47295113442) using trusted TLS and mysql_dart 4.0.1; corrected dialect-specific schema index/drop quoting.
 
 ## 0.5.0-dev.1
 
