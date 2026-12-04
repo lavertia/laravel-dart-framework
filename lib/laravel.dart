@@ -1,7 +1,10 @@
 library;
 
 export 'src/application.dart' show Application;
+export 'src/config.dart' show AppConfig, Environment;
+export 'src/console.dart' show Console, ConsoleCommand, CommandContext, frameworkVersion;
 export 'src/container.dart' show Container;
 export 'src/http.dart' show HttpFailure, Request, Response;
+export 'src/provider.dart' show ServiceProvider;
 export 'src/router.dart' show Handler, Middleware, Router;
 export 'src/validation.dart' show Input, ValidationFailure;

@@ -2,8 +2,8 @@
 
 | Phase | Scope | State |
 | --- | --- | --- |
-| 0 | HTTP, routing, middleware, validation, DI, tests | Initial implementation; CI verification required |
-| 1 | Configuration, providers, lifecycle, CLI and test helpers | Planned |
+| 0 | HTTP, routing, middleware, validation, DI, tests | CI passed (initial Phase 0 commit) |
+| 1 | Configuration, providers, lifecycle, CLI and test helpers | Implemented; verification pending |
 | 2 | PostgreSQL, transactions, parameterized query builder, migrations, ORM relationships, pagination | Planned |
 | 3 | Authentication, policies, sessions, CSRF, password hashing, rate limits | Planned |
 | 4 | Redis, cache, jobs, events, scheduler, workflows | Planned |

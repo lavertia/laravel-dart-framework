@@ -10,6 +10,9 @@ final class Router {
   final List<({String prefix, List<Middleware> middleware})> _groups = [];
   bool _sealed = false;
 
+  List<({String method, String path})> get routes => List.unmodifiable(
+      _routes.map((route) => (method: route.method, path: route.path)));
+
   void get(String path, Handler handler,
           {List<Middleware> middleware = const []}) =>
       add('GET', path, handler, middleware: middleware);
@@ -117,7 +120,7 @@ final class RouteResolution {
 }
 
 final class _Route {
-  _Route(this.method, String path, this.handler, List<Middleware> middleware)
+  _Route(this.method, this.path, this.handler, List<Middleware> middleware)
       : segments = path == '/' ? const [] : path.substring(1).split('/'),
         middleware = List.unmodifiable(middleware) {
     final names = <String>{};
@@ -134,6 +137,7 @@ final class _Route {
   }
 
   final String method;
+  final String path;
   final List<String> segments;
   final Handler handler;
   final List<Middleware> middleware;

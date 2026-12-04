@@ -16,3 +16,5 @@ jobs:
       - run: dart analyze
       - run: dart test
       - run: dart compile exe example/server.dart -o build_server
+      - run: ./build_server about
+      - run: ./build_server route:list

@@ -1,8 +1,10 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'config.dart';
 import 'container.dart';
 import 'http.dart';
+import 'provider.dart';
 import 'router.dart';
 
 final class Application {
@@ -10,30 +12,136 @@ final class Application {
     required void Function(Router) routes,
     List<Middleware> middleware = const [],
     void Function(Container)? services,
-    int maxJsonBodyBytes = 1048576,
-  })  : _middleware = List.unmodifiable(middleware),
-        _maxJsonBodyBytes = maxJsonBodyBytes {
-    if (maxJsonBodyBytes <= 0) throw ArgumentError.value(maxJsonBodyBytes);
+    List<ServiceProvider> providers = const [],
+    AppConfig? config,
+    int? maxJsonBodyBytes,
+  })  : config = config ?? AppConfig(),
+        _middleware = List.unmodifiable(middleware),
+        _providers = List.unmodifiable(providers),
+        _maxJsonBodyBytes = maxJsonBodyBytes ??
+            config?.maxJsonBodyBytes ??
+            1048576 {
+    if (_maxJsonBodyBytes <= 0) {
+      throw ArgumentError.value(_maxJsonBodyBytes, 'maxJsonBodyBytes');
+    }
+    container.instance<AppConfig>(this.config);
+    for (final provider in _providers) {
+      provider.register(container, this.config);
+    }
     services?.call(container);
+    container.seal();
     routes(_router);
     _router.seal();
   }
 
+  final AppConfig config;
   final Container container = Container();
   final Router _router = Router();
   final List<Middleware> _middleware;
+  final List<ServiceProvider> _providers;
   final int _maxJsonBodyBytes;
+  final List<ServiceProvider> _activeProviders = [];
+  Future<void>? _bootFuture;
+  Future<HttpServer>? _serveFuture;
+  Future<void>? _shutdownFuture;
+  HttpServer? _server;
+  bool _closing = false;
+  bool _failed = false;
+
+  List<({String method, String path})> get routes => _router.routes;
+
+  /// Boot once, even if several callers request boot concurrently.
+  Future<void> boot() {
+    if (_closing || _failed) {
+      return Future.error(StateError('Application is closed or failed.'));
+    }
+    return _bootFuture ??= Future<void>.microtask(_bootProviders);
+  }
+
+  Future<void> _bootProviders() async {
+    try {
+      for (final provider in _providers) {
+        _activeProviders.add(provider);
+        await provider.boot(this);
+      }
+    } catch (_) {
+      _failed = true;
+      await _rollback();
+      rethrow;
+    }
+  }
+
+  Future<void> _rollback() async {
+    try {
+      await _stopProviders();
+    } catch (_) {
+      // Preserve the original startup error.
+      stderr.writeln('Provider cleanup failed after startup error.');
+    }
+  }
+
+  Future<void> _stopProviders() async {
+    Object? firstError;
+    StackTrace? firstStack;
+    while (_activeProviders.isNotEmpty) {
+      final provider = _activeProviders.removeLast();
+      try {
+        await provider.shutdown(this);
+      } catch (error, stack) {
+        firstError ??= error;
+        firstStack ??= stack;
+      }
+    }
+    if (firstError != null) {
+      Error.throwWithStackTrace(firstError, firstStack!);
+    }
+  }
 
   Future<HttpServer> serve({
     InternetAddress? address,
-    int port = 8080,
+    int? port,
     bool shared = false,
-  }) async {
-    final server = await HttpServer.bind(
-        address ?? InternetAddress.loopbackIPv4, port, shared: shared);
-    server.serverHeader = null;
-    server.listen((request) => unawaited(_handle(request)));
-    return server;
+  }) {
+    if (_closing || _failed || _serveFuture != null) {
+      return Future.error(StateError('Application cannot start another server.'));
+    }
+    return _serveFuture = _startServer(address, port, shared);
+  }
+
+  Future<HttpServer> _startServer(
+      InternetAddress? address, int? port, bool shared) async {
+    await boot();
+    try {
+      final server = await HttpServer.bind(
+          address ?? config.address, port ?? config.port, shared: shared);
+      _server = server;
+      server.serverHeader = null;
+      server.listen((request) => unawaited(_handle(request)));
+      return server;
+    } catch (_) {
+      _failed = true;
+      await _rollback();
+      rethrow;
+    }
+  }
+
+  /// Stop accepting requests and close providers in reverse boot order.
+  /// An application instance cannot be restarted after shutdown.
+  Future<void> shutdown({bool force = false}) =>
+      _shutdownFuture ??= _shutdown(force);
+
+  Future<void> _shutdown(bool force) async {
+    _closing = true;
+    try {
+      await (_serveFuture ?? _bootFuture);
+    } catch (_) {
+      // Failed startup already rolled back providers.
+    }
+    try {
+      await _server?.close(force: force);
+    } finally {
+      await _stopProviders();
+    }
   }
 
   Future<void> _handle(HttpRequest raw) async {
