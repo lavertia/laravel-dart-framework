@@ -291,6 +291,9 @@ final class QueryBuilder {
   }
 
   void _guardWrite() {
+    if (_filters.any((filter) => filter.value is _RelatedFilter)) {
+      throw StateError('whereHas is read-only; select keys and mutate explicitly.');
+    }
     if (_filters.isEmpty) throw StateError('Unfiltered update/delete is forbidden.');
     if (_orders.isNotEmpty || _columns.isNotEmpty || _limit != null || _offset != null) {
       throw StateError('Projection, order and pagination are unsupported for mutations.');

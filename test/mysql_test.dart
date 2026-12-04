@@ -70,6 +70,7 @@ void main() {
       await Schema(db).create('mysql_children', (t) {
         t.id(); t.foreignId('item_id', referencesTable: 'mysql_items'); t.text('name');
       });
+      await Schema(db).index('mysql_children_item_idx', 'mysql_children', ['item_id']);
       await QueryBuilder(db, 'mysql_children').insertOnly({'item_id': id, 'name': 'child'});
       final child = Model<Row>(table: 'mysql_children', decode: (r) => r, fillable: ['name']);
       final loaded = await model.query(db).withRelation(db,

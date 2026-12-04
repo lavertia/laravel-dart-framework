@@ -1,8 +1,28 @@
+import 'dart:io';
+
 import 'package:laravel_dart_framework/auth.dart';
 import 'package:laravel_dart_framework/database.dart';
 import 'package:laravel_dart_framework/laravel.dart';
 import 'package:laravel_dart_framework/testing.dart';
 import 'package:test/test.dart';
+
+DatabaseConnection testConnection(String driver) {
+  final env = Platform.environment;
+  if (driver == 'sqlite') return SqliteConnection(SqliteConfig(path: ':memory:'));
+  if (driver == 'postgres') {
+    final config = PostgresConfig.fromEnvironment(Environment.load(path: null));
+    if (!config.database.endsWith('_test')) throw StateError('Dedicated test database required.');
+    return PostgresConnection(config);
+  }
+  final database = env['MYSQL_DATABASE']!;
+  if (!database.endsWith('_test')) throw StateError('Dedicated test database required.');
+  return MysqlConnection(MysqlConfig(host: env['MYSQL_HOST']!, database: database,
+      username: env['MYSQL_USERNAME']!, password: env['MYSQL_PASSWORD']!,
+      port: int.parse(env['MYSQL_PORT']!), tls: true, caFile: env['MYSQL_SSL_CA']!));
+}
+
+bool driverEnabled(String driver) => driver == 'sqlite' ||
+    Platform.environment[driver == 'postgres' ? 'RUN_POSTGRES_TESTS' : 'RUN_MYSQL_TESTS'] == '1';
 
 void main() {
   test('Argon2id hashes use unique salts, fixed cost and reject invalid strings', () async {
@@ -19,10 +39,15 @@ void main() {
     expect(await hasher.verify('x', 'malformed'), isFalse);
   }, timeout: const Timeout(Duration(minutes: 2)));
 
-  test('hashed persistent tokens, expiry, revocation and active-subject check', () async {
-    final db = SqliteConnection(SqliteConfig(path: ':memory:'));
-    addTearDown(db.close);
-    await Migrator(db, [const CreateAuthTokens()]).migrate();
+  for (final driver in ['sqlite', 'postgres', 'mysql']) {
+  test(driver + ': hashed persistent tokens, expiry, revocation and active-subject check', () async {
+    final db = testConnection(driver);
+    addTearDown(() async {
+      try { await db.execute('DROP TABLE IF EXISTS auth_tokens'); } finally { await db.close(); }
+    });
+    await db.execute('DROP TABLE IF EXISTS auth_tokens');
+    // Do not share the migration ledger with parallel database integration files.
+    await const CreateAuthTokens().up(db);
     var now = DateTime.utc(2026, 12, 4);
     final service = TokenService(SqlTokenStore(db), clock: () => now);
     final issued = await service.issue('user:7', ['profile:read'], ttl: const Duration(minutes: 1));
@@ -41,7 +66,8 @@ void main() {
     final third = await service.issue('user:7', []);
     expect(await service.revokeSubject('user:7'), 2);
     expect(await service.authenticate(third.plaintext, activeSubject: (_) => true), isNull);
-  });
+  }, skip: driverEnabled(driver) ? false : 'Database integration disabled.');
+  }
 
   test('bearer middleware isolates concurrent identities and policies deny by default', () async {
     final db = SqliteConnection(SqliteConfig(path: ':memory:'));
@@ -66,7 +92,9 @@ void main() {
     final missing = await client.request('GET', '/private/alice');
     expect(missing.status, 401);
     expect(missing.headers['www-authenticate'], ['Bearer']);
-    expect((await read('alice', noAbility.plaintext)).status, 403);
+    final forbidden = await read('alice', noAbility.plaintext);
+    expect(forbidden.status, 403);
+    expect(forbidden.headers['cache-control'], ['no-store']);
     expect((await read('alice', bob.plaintext)).status, 403);
     expect((await read('alice', alice.plaintext + ', Bearer ' + bob.plaintext)).status, 401);
     final responses = await Future.wait([read('alice', alice.plaintext), read('bob', bob.plaintext)]);

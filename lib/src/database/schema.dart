@@ -89,14 +89,14 @@ final class Schema {
   }
 
   Future<void> drop(String table) async {
-    await session.execute('DROP TABLE ' + quoteIdentifier(table));
+    await session.execute('DROP TABLE ' + _quote(table));
   }
 
   Future<void> index(String name, String table, List<String> columns,
       {bool unique = false}) async {
     if (columns.isEmpty) throw ArgumentError('Index requires columns.');
     await session.execute('CREATE ' + (unique ? 'UNIQUE ' : '') + 'INDEX ' +
-        _quote(name) + ' ON ' + quoteIdentifier(table) +
-        ' (' + columns.map(quoteIdentifier).join(', ') + ')');
+        _quote(name) + ' ON ' + _quote(table) +
+        ' (' + columns.map(_quote).join(', ') + ')');
   }
 }

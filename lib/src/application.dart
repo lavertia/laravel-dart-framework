@@ -177,6 +177,9 @@ final class Application {
       raw.response.statusCode = response.status;
       response.headers.forEach((name, value) => raw.response.headers.set(name, value));
       raw.response.headers.set('x-content-type-options', 'nosniff');
+      if (response.status == 401 || response.status == 403) {
+        raw.response.headers.set('cache-control', 'no-store');
+      }
       if (response.status == 413) raw.response.persistentConnection = false;
       if (raw.method != 'HEAD' &&
           response.status != 204 &&
