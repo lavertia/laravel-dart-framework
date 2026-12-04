@@ -17,7 +17,7 @@ abstract final class QueueRules {
   }
   static String payload(Map<String, Object?> data) {
     final encoded = jsonEncode(data);
-    if (utf8.encode(encoded).length > 65536) throw ArgumentError('Job payload exceeds 64 KiB.');
+    if (utf8.encode(encoded).length > 61440) throw ArgumentError('Job payload exceeds 60 KiB.');
     return encoded;
   }
   static Map<String, Object?> decode(String encoded) =>

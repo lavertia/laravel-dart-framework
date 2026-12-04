@@ -31,6 +31,9 @@ final class Scheduler {
     final now = _clock().millisecondsSinceEpoch;
     var count = 0;
     for (final task in tasks) {
+      // Only the first minute of a slot is eligible; long intervals cannot
+      // be duplicated merely because their old terminal IDs were pruned.
+      if (now % task.every.inMilliseconds >= 60000) continue;
       final slot = now ~/ task.every.inMilliseconds;
       if (await queue.dispatch(Job(task.jobName, task.payload,
           id: 'schedule:' + task.name + ':' + slot.toString()))) count++;
