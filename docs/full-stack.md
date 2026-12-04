@@ -15,3 +15,5 @@ Generators: make:controller, make:middleware, make:job, make:listener, make:prov
 Framework minimum Dart 3.13 to use the explicit native WebSocket frame-size bound; CLI remains compatible with 3.10.
 
 S3 CI uses a historical MinIO image only in an isolated ephemeral runner, pinned to the original multi-platform manifest digest because the original registry refused anonymous pulls. It is not a production deployment recommendation. S3_SSL_CA optionally supplies a private CA; commands enforce per-disk concurrency and a 30-second operation deadline. No automatic retry after ambiguous writes.
+
+Presigned browser downloads are explicitly deferred: signed object CRUD works against the TLS S3-compatible test server, but the query-authenticated URL integration returned HTTP 403. No temporaryUrl API is exposed until this is fixed and tested. Use authorized server-side object reads instead.

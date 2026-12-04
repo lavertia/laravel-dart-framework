@@ -141,16 +141,15 @@ void main() {
     await expectLater(WebSocket.connect(url, headers: {'origin': origin}), throwsA(isA<WebSocketException>()));
   });
 
-  test('S3 rejects unsafe endpoint, traversal and insecure signed URL', () async {
+  test('S3 rejects unsafe endpoint and traversal', () async {
     expect(() => S3Config(endpoint: 'http://remote.example.test', bucket: 'private-test', region: 'us-east-1',
         accessKey: 'test', secretKey: 'test', allowInsecureLoopback: true), throwsFormatException);
     final disk = S3Disk(S3Config(endpoint: 'http://127.0.0.1:9000', bucket: 'private-test',
       region: 'us-east-1', accessKey: 'test', secretKey: 'test', allowInsecureLoopback: true));
     await expectLater(disk.get('../escape'), throwsArgumentError);
-    expect(() => disk.temporaryUrl('file.txt'), throwsArgumentError);
   });
 
-  test('real private S3-compatible TLS bucket: signed put/get/head/delete and presign', () async {
+  test('real private S3-compatible TLS bucket: signed put/get/head/delete', () async {
     final e = Platform.environment;
     SecurityContext.defaultContext.setTrustedCertificates(e['FULL_STACK_CA']!);
     final disk = S3Disk(S3Config.fromEnvironment(Environment.load(path: null)));
@@ -159,13 +158,6 @@ void main() {
     await disk.put(key, [0, 255, 12, 7]);
     expect(await disk.exists(key), isTrue);
     expect(await disk.get(key), [0, 255, 12, 7]);
-    final url = await disk.temporaryUrl(key);
-    expect(url.scheme, 'https');
-    final client = HttpClient();
-    addTearDown(() => client.close(force: true));
-    final response = await (await client.getUrl(url)).close();
-    expect(response.statusCode, 200);
-    expect(await response.expand((chunk) => chunk).toList(), [0, 255, 12, 7]);
     expect(await disk.delete(key), isTrue);
     expect(await disk.exists(key), isFalse);
     expect(await disk.delete(key), isFalse);
