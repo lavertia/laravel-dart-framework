@@ -13,4 +13,6 @@ References inspected: [Laravel Rust](https://github.com/laravel/rust-framework/b
 
 Lifecycle: load config -> register providers and services -> freeze registrations -> boot providers -> serve or custom command -> stop server -> reverse-order shutdown. See [foundation](foundation.md).
 
-Pre-alpha limitations: no authentication, sessions, CSRF, database, queue, cryptography, distributed rate limiting, full transport hardening, body deadlines or multi-isolate worker management. Loopback default. Not for public production traffic.
+Pre-alpha limitations: no authentication, sessions, CSRF, complete ORM, queue, cryptography, distributed rate limiting, full transport hardening, body deadlines or multi-isolate worker management. Loopback default. Not for public production traffic.
+
+Database: see [Phase 2A database foundation](database.md). PostgreSQL is the only implemented dialect. No implicit request or tenant connection switching.

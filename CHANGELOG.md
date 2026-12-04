@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.3.0-dev.1
+
+- Phase 2A: PostgreSQL driver/pool, named database manager, explicit transactions, immutable parameterized queries, basic schema, transactional migrations, pagination and typed data mapper.
+- Raise minimum Dart SDK to 3.9 to support postgres 3.7.0.
+- Unit and PostgreSQL integration tests added; verification pending.
+- MySQL, SQLite and complete ORM remain planned.
+
 ## 0.2.0-dev.1
 
 - Immutable environment and application configuration with explicit .env loading.

@@ -7,6 +7,28 @@ permissions:
 jobs:
   test:
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_USER: laravel
+          POSTGRES_PASSWORD: local_ci_password
+          POSTGRES_DB: laravel_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U laravel -d laravel_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    env:
+      RUN_POSTGRES_TESTS: '1'
+      DB_HOST: 127.0.0.1
+      DB_PORT: '5432'
+      DB_DATABASE: laravel_test
+      DB_USERNAME: laravel
+      DB_PASSWORD: local_ci_password
+      DB_SSL_MODE: disable
     steps:
       - uses: actions/checkout@v4
       - uses: dart-lang/setup-dart@v1
