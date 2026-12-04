@@ -183,7 +183,7 @@ final class Application {
       } else {
         try {
           final socket = await WebSocketTransformer.upgrade(raw,
-              compression: CompressionOptions.compressionOff);
+              compression: CompressionOptions.compressionOff, maxPayloadLength: 16384);
           try { await upgrade(socket); }
           catch (_) { await socket.close(1011, 'Connection error'); }
         } catch (_) {

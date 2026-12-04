@@ -100,6 +100,47 @@ jobs:
             echo "REDIS_SSL_CA=$tls/ca.pem"
             echo "REDIS_NAMESPACE=framework_ci"
           } >> "$GITHUB_ENV"
+      - name: Start isolated SMTP and S3 TLS integration services
+        shell: bash
+        run: |
+          set -euo pipefail
+          tls="$RUNNER_TEMP/mysql-tls"
+          docker run -d --name ld-mailpit -p 127.0.0.1:1025:1025 -p 127.0.0.1:8025:8025 \
+            -v "$tls/server:/tls:ro" \
+            -e MP_SMTP_TLS_CERT=/tls/server.pem -e MP_SMTP_TLS_KEY=/tls/server-key.pem \
+            -e MP_SMTP_REQUIRE_STARTTLS=true axllent/mailpit:v1.34.1
+          mkdir -p "$tls/minio"
+          cp "$tls/server.pem" "$tls/minio/public.crt"
+          cp "$tls/server-key.pem" "$tls/minio/private.key"
+          chmod 755 "$tls/minio"
+          chmod 644 "$tls/minio/"*
+          docker run -d --name ld-minio -p 127.0.0.1:9000:9000 \
+            -v "$tls/minio:/certs:ro" \
+            -e MINIO_ROOT_USER=local_ci_s3 -e MINIO_ROOT_PASSWORD=local_ci_s3_password \
+            quay.io/minio/minio:RELEASE.2025-04-22T22-12-26Z server /data --certs-dir /certs
+          ready=false
+          for attempt in $(seq 1 60); do
+            if curl -fsS http://127.0.0.1:8025/api/v1/messages >/dev/null && \
+               curl -fsS --cacert "$tls/ca.pem" https://127.0.0.1:9000/minio/health/live >/dev/null; then
+              ready=true
+              break
+            fi
+            sleep 1
+          done
+          test "$ready" = true
+          AWS_ACCESS_KEY_ID=local_ci_s3 AWS_SECRET_ACCESS_KEY=local_ci_s3_password AWS_DEFAULT_REGION=us-east-1 \
+            aws --endpoint-url https://127.0.0.1:9000 --ca-bundle "$tls/ca.pem" s3api create-bucket --bucket laravel-test
+          {
+            echo "RUN_MAIL_TESTS=1"
+            echo "MAIL_TEST_PORT=1025"
+            echo "FULL_STACK_CA=$tls/ca.pem"
+            echo "RUN_S3_TESTS=1"
+            echo "S3_ENDPOINT=https://127.0.0.1:9000"
+            echo "S3_BUCKET=laravel-test"
+            echo "S3_REGION=us-east-1"
+            echo "S3_ACCESS_KEY=local_ci_s3"
+            echo "S3_SECRET_KEY=local_ci_s3_password"
+          } >> "$GITHUB_ENV"
       - run: dart pub get
       - name: Build and verify standalone laravel launcher
         shell: bash
@@ -141,6 +182,9 @@ jobs:
       - run: ./build/queue/bundle/bin/queue_smoke
       - run: dart build cli --target=bin/storage_smoke.dart --output=build/storage
       - run: ./build/storage/bundle/bin/storage_smoke
+      - name: Remove SMTP and S3 test containers
+        if: always()
+        run: docker rm -f ld-mailpit ld-minio || true
       - name: Remove Redis container
         if: always()
         run: docker rm -f lavertia-redis-ci || true

@@ -50,7 +50,7 @@ final class S3Disk implements StorageDisk {
     try {
       final signed = await _signer.sign(AWSHttpRequest(method: method, uri: uri, body: body,
         headers: {if (body != null) 'content-type': 'application/octet-stream'}, followRedirects: false),
-        credentialScope: _scope, serviceConfiguration: const S3ServiceConfiguration());
+        credentialScope: _scope, serviceConfiguration: S3ServiceConfiguration());
       final request = await client.openUrl(method.value, uri).timeout(const Duration(seconds: 10));
       request.followRedirects = false;
       signed.headers.forEach((k, v) => request.headers.set(k, v));
@@ -106,6 +106,6 @@ final class S3Disk implements StorageDisk {
     if (config.endpoint.scheme != 'https' || ttl < const Duration(seconds: 1) ||
         ttl > const Duration(minutes: 15)) throw ArgumentError('Signed URL requires HTTPS and TTL 1s–15m.');
     return _signer.presign(AWSHttpRequest(method: AWSHttpMethod.get, uri: _uri(key)),
-      credentialScope: _scope, serviceConfiguration: const S3ServiceConfiguration(signPayload: false), expiresIn: ttl);
+      credentialScope: _scope, serviceConfiguration: S3ServiceConfiguration(signPayload: false), expiresIn: ttl);
   }
 }
