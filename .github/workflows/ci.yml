@@ -149,7 +149,11 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          dart compile exe packages/laravel_cli/bin/laravel.dart -o "$RUNNER_TEMP/laravel"
+          (
+            cd packages/laravel_cli
+            dart pub get --enforce-lockfile
+            dart compile exe bin/laravel.dart -o "$RUNNER_TEMP/laravel"
+          )
           fixture="$RUNNER_TEMP/cli-fixture"
           mkdir -p "$fixture/bin" "$fixture/nested"
           printf 'laravel-dart-v1\n' > "$fixture/.laravel-dart"

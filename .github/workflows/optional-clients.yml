@@ -68,7 +68,9 @@ jobs:
       - name: Verify catalog source and web build
         working-directory: examples/flutter_catalog
         run: |
+          cp pubspec.lock "$RUNNER_TEMP/flutter-catalog.lock"
           flutter create --no-pub --platforms=web --project-name=laravel_flutter_catalog .
+          cp "$RUNNER_TEMP/flutter-catalog.lock" pubspec.lock
           flutter pub get --enforce-lockfile
           dart run build_runner build
           git diff --exit-code -- lib/core/i18n/generated
@@ -94,7 +96,9 @@ jobs:
       - name: Verify native package and compile the catalog
         working-directory: examples/flutter_catalog
         run: |
+          cp pubspec.lock "$RUNNER_TEMP/flutter-catalog.lock"
           flutter create --no-pub --platforms=macos --project-name=laravel_flutter_catalog .
+          cp "$RUNNER_TEMP/flutter-catalog.lock" pubspec.lock
           dart tool/configure_platforms.dart
           flutter pub get --enforce-lockfile
           flutter analyze
