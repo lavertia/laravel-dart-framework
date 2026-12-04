@@ -235,9 +235,18 @@ final class MetricsListener {
         response.statusCode = 200;
         if (request.method != 'HEAD') response.write('live\n');
       } else if (request.uri.path == '/ready') {
-        response.statusCode = _ready() ? 200 : 503;
+        var ready = _ready();
+        if (ready) {
+          // Lifecycle flags alone cannot detect a blocked worker event loop.
+          // Reuse the same coalesced, bounded mailbox probe as metrics scrapes.
+          final snapshot = await _snapshot().timeout(
+            const Duration(seconds: 3),
+          );
+          ready = _ready() && snapshot['workers_ready'] == snapshot['workers'];
+        }
+        response.statusCode = ready ? 200 : 503;
         if (request.method != 'HEAD')
-          response.write(_ready() ? 'ready\n' : 'not ready\n');
+          response.write(ready ? 'ready\n' : 'not ready\n');
       } else if (request.uri.path == '/metrics') {
         final snapshot = await _snapshot().timeout(const Duration(seconds: 3));
         response.headers.set(

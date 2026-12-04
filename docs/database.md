@@ -10,7 +10,7 @@ QueryBuilder is immutable. Supports projections, AND predicates, comparisons, nu
 
 Schema helpers cover basic columns and indexes. Migrator runs the full batch transactionally with a PostgreSQL transaction-scoped advisory lock, records applied names and batch, checks history against ordered migrations, and rolls back the most recent batch in reverse. Register migrations explicitly. Do not edit applied migrations or use nontransactional DDL (e.g. CREATE INDEX CONCURRENTLY). The initial ledger does not store content checksums; one ledger per database/schema, not a tenancy migration solution. status may create the ledger.
 
-ModelQuery maps rows to explicitly typed objects. It is not yet an Active Record ORM. Relations, eager loading, soft deletes, casts, scopes and code generators remain planned.
+ModelQuery maps rows to explicitly typed objects. The typed ModelDefinition/ModelRepository layer adds relations, batched eager loading, soft deletes, casts, scopes, observers and generators; see [ORM](orm.md). It does not implement Laravel Eloquent Active Record parity.
 
 Verification: unit tests plus PostgreSQL service integration, including SQL binding, rollback and migrations. No production-readiness claim or benchmark results.
 

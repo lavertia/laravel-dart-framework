@@ -17,7 +17,7 @@ A reverse proxy owns public TLS, connection/header/read/idle timeouts, request s
 | Lifecycle | Startup cleanup, fatal-worker failure stops group, accepted-request drain before providers, finite deadline and native SIGTERM/crash tests | An in-flight Future may continue after timeout; executable exits after supervisor completion to kill remaining resource isolates |
 | Authentication | Fixed bounded Argon2id 19MiB policy, 2 concurrent derivations per hasher; hashed tokens/proofs; live stamp/roles rechecked; SQL shared rate limits | No MFA/passkeys, automatic CSRF/session persistence for arbitrary Inertia forms, or independent cryptographic audit |
 | Authorization/data | Parameterized queries, guarded assignment, explicit relationships/indexes, notification recipient scoping | Applications must apply their own tenant scopes/policies to every query; no implicit multi-tenancy |
-| Cookies/CSRF | HttpOnly/SameSite cookies, Secure host cookie for HTTPS; unsafe session requests require configured Origin and CSRF | Trusted origin must be configured; spoofed Forwarded headers are not used as identity or client IP |
+| Cookies/CSRF | HttpOnly/SameSite cookies, Secure host cookie for HTTPS; unsafe session requests require configured Origin and CSRF | Trusted origin must be configured; forwarded addresses are used only through an explicit literal-IP proxy allowlist |
 | Inertia | Safe script JSON, relative asset/redirect validation, bounded page output, request-scoped resolvers, prototype-key rejection; protocol and browser tests | Shared callbacks must not cache user data globally; SSR, uploads and application session error persistence need application implementation |
 | Broadcast | Exact trusted Origin, auth check on join and publish, bounded clients/messages/lifetime and valid private 4001 slow-peer close | Worker-local; no distributed broker, replay, delivery guarantee or indefinite socket lifetime |
 | Storage | Validated keys, bounded bytes/concurrency, service-owned roots, atomic local replace, no public filesystem paths, strict S3 TLS | Local symlink/TOCTOU boundary documented; presigned S3 URLs and multipart streaming remain deferred |
@@ -32,7 +32,8 @@ A reverse proxy owns public TLS, connection/header/read/idle timeouts, request s
 2. Startup/spawn completion races are guarded so a worker which completes startup after shutdown is stopped.
 3. WebSocket close codes 1012/1013 are rejected by dart:io. Shutdown now uses 1001 and busy broadcast peers use private code 4001. Regression tests exercise real WebSockets.
 4. The Inertia adapter now evaluates props after selection, rejects unsafe prototype keys and oversized pages, and has explicit error/flash/history metadata instead of storing request state in the adapter.
-5. Reproducibility now includes committed npm/Pub lockfiles and fail-closed advisory scanning. CI formatting is an enforced gate.
+5. Explicit trusted-proxy middleware now resolves bounded X-Forwarded-For chains from right to left only when the socket peer is allowlisted, preserving distinct SQL peer rate limits behind Caddy. Untrusted peers cannot spoof it; real HTTP and SQL rate-limit tests cover the boundary.
+6. Reproducibility now includes committed npm/Pub lockfiles and fail-closed advisory scanning. CI formatting is an enforced gate.
 
 ## Advisory scan
 

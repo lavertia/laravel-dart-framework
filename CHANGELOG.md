@@ -4,6 +4,7 @@
 
 - Add AOT worker supervisor, fail-fast worker lifecycle, bounded graceful drain, loopback Prometheus/readiness/liveness endpoints and native signal regressions.
 - Extend Inertia v3 with request-scoped lazy/shared/optional/always/deferred/once props, merge/reset metadata, error bags, flash, history flags and safe asset handling.
+- Add explicit trusted-proxy IP resolution with spoofing/SQL rate-limit regressions, and probe worker responsiveness for readiness.
 - Correct unsupported WebSocket shutdown/busy codes and add real socket regressions.
 - Add reproducible Dart/Go/Rust/PHP microbenchmarks with server CPU/RSS sampling, lockfile enforcement, Pub advisory scans, macOS Intel/Apple Silicon CI and deployment review.
 - Format the Dart source and enforce formatting in CI.

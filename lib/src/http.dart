@@ -17,6 +17,24 @@ class HttpFailure implements Exception {
   final Map<String, String> headers;
 }
 
+/// A validated request-local client address resolved by trusted middleware.
+/// IPv4-mapped IPv6 and equivalent IPv6 spellings share a canonical value.
+final class ClientAddress {
+  ClientAddress(InternetAddress address) : value = _canonical(address);
+  final String value;
+
+  static String _canonical(InternetAddress address) {
+    final bytes = address.rawAddress;
+    if (bytes.length == 16 &&
+        bytes.take(10).every((byte) => byte == 0) &&
+        bytes[10] == 255 &&
+        bytes[11] == 255) {
+      return InternetAddress.fromRawAddress(bytes.sublist(12)).address;
+    }
+    return InternetAddress.fromRawAddress(bytes).address;
+  }
+}
+
 final class Request {
   Request(
     this._raw,
@@ -43,8 +61,10 @@ final class Request {
   Future<Map<String, Object?>>? _json;
 
   String get method => _raw.method;
-  String get peerAddress =>
+  String get socketPeerAddress =>
       _raw.connectionInfo?.remoteAddress.address ?? 'unknown';
+  String get peerAddress =>
+      attribute<ClientAddress>()?.value ?? socketPeerAddress;
   Uri get uri => _raw.uri;
   Map<String, List<String>> get query => uri.queryParametersAll;
   String? header(String name) => _raw.headers[name]?.join(', ');

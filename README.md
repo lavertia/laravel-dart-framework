@@ -7,7 +7,7 @@ Version 0.14.0-dev.1 adds supervised AOT HTTP workers, graceful drain, private P
 
 Independent, unofficial Laravel-inspired backend framework in Dart, maintained under Lavertia. Not affiliated with Laravel or Dart on Dox.
 
-Version 0.13.0-dev.1 — experimental, not production ready.
+Version 0.14.0-dev.1 — experimental, not production ready.
 
 Includes HTTP server, routing, route groups, middleware, bounded JSON input, validation, typed DI, configuration, service providers, CLI and integration test helpers. Phase 2A adds PostgreSQL, parameterized query building, transactions, migrations, and a typed data mapper. See [database docs](docs/database.md). Requires Dart 3.13 or newer (the standalone launcher requires only Dart 3.10).
 

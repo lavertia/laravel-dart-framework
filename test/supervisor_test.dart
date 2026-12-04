@@ -20,6 +20,15 @@ Application _workerApp() => Application.configure(
       Timer.run(() => throw StateError('deliberate worker failure'));
       return Response.text('crashing');
     });
+    router.get('/stall', (_) {
+      Timer(const Duration(milliseconds: 50), () {
+        final timer = Stopwatch()..start();
+        while (timer.elapsed < const Duration(seconds: 4)) {
+          // Deliberately block this worker's event loop for readiness regression.
+        }
+      });
+      return Response.text('stall scheduled');
+    });
     router.get('/never', (_) async {
       await Completer<void>().future;
       return Response.text('unreachable');
@@ -345,6 +354,27 @@ void main() {
       expect(await supervisor.done.timeout(const Duration(seconds: 5)), 1);
       expect(supervisor.isReady, isFalse);
       await expectLater(supervisor.shutdown(), throwsStateError);
+    },
+  );
+
+  test(
+    'readiness detects a stalled worker while liveness remains available',
+    () async {
+      final supervisor = await ServerSupervisor.start(
+        factory: _workerApp,
+        config: SupervisorConfig(
+          port: 0,
+          shutdownTimeout: const Duration(milliseconds: 100),
+        ),
+        metrics: MetricsConfig(port: 0),
+      );
+      expect((await _get(supervisor.port, '/stall')).status, 200);
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+      final readiness = _get(supervisor.metricsPort!, '/ready');
+      expect((await _get(supervisor.metricsPort!, '/live')).status, 200);
+      expect((await readiness).status, 503);
+      await expectLater(supervisor.shutdown(), throwsStateError);
+      expect(await supervisor.done, 1);
     },
   );
 

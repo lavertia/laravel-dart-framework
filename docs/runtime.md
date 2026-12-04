@@ -29,6 +29,16 @@ Each accepted or rejected request receives a random 128-bit ID in `X-Request-ID`
 
 `HttpRuntime.snapshot()` exposes fixed latency buckets, status classes, active/peak counts, overloads, and cumulative elapsed microseconds. `onRequest` receives a `RequestEvent` with a bounded method category, generated ID, response status, duration, and overload flag. No request URL, query string, headers, body, credentials, or stack traces are included. Status `0` means an aborted response, and `101` means a completed WebSocket handshake. Log callbacks must be fast and nonblocking; callback errors do not fail the request.
 
+## Trusted reverse proxies
+
+`TrustedProxies(['127.0.0.1', '::1']).middleware` may be registered before application middleware when those exact addresses belong to your proxy. Trust defaults to an empty allowlist. Wildcards, CIDR ranges, hostnames, unspecified addresses, and scoped/ported address strings are rejected. Equivalent IPv6 forms and IPv4-mapped IPv6 addresses are canonicalized.
+
+`Request.socketPeerAddress` always exposes the actual TCP peer. `Request.peerAddress` uses the validated request-local `ClientAddress` when this middleware resolves one; existing identity rate limits therefore distinguish external clients behind an approved proxy. A direct untrusted caller's forwarding header is ignored, including malformed values.
+
+For a trusted immediate peer, `X-Forwarded-For` is limited to 1,024 bytes and 16 numeric IP hops. The middleware validates the whole list, then walks from right to left through allowlisted proxy hops and selects the first untrusted address. It does not use an attacker-controlled leftmost prefix. Malformed chains produce HTTP 400. `X-Forwarded-Host`, `X-Forwarded-Proto`, and other headers do not configure trust or override the application's origin.
+
+Allowlisting loopback trusts local processes able to reach that listener. A container gateway is not necessarily loopback; configure only the actual proxy network peer, and restrict network access to the application listener. Never allowlist an address range simply because it is private. Without trusted-proxy middleware, callers behind a proxy share its socket address and therefore its peer rate-limit bucket.
+
 ## Multi-isolate server
 
 Create a top-level or static factory that constructs a new application and its services. Do not capture a live application, SQL pool, socket, file handle, or request identity in a closure.
@@ -88,12 +98,12 @@ The production entrypoint deliberately calls `exit` after `runUntilSignal`. An H
 | Path | Meaning |
 | --- | --- |
 | `/live` | Supervisor listener is alive. |
-| `/ready` | HTTP 200 only while all workers are ready; 503 during drain/failure. |
+| `/ready` | HTTP 200 only while all workers are ready and answer a bounded mailbox probe; 503 during drain/failure or an unresponsive event loop. |
 | `/metrics` | Prometheus text exposition aggregated across ready workers. |
 
 If `bearerToken` is set, every endpoint requires `Authorization: Bearer …`. Tokens must be 32–4,096 printable non-space characters and are compared without content-dependent early exits. Read the token from a secret environment variable rather than source control. Loopback is host-local, not user-isolated; use authentication on shared machines. For remote scraping use a trusted authenticated TLS proxy or SSH tunnel. A container's loopback is inside its own network namespace; a host Prometheus process cannot directly scrape it through a published wildcard listener.
 
-The metrics listener caps concurrent requests at four. Concurrent scrapes share a bounded worker snapshot request. A stalled worker makes the scrape return 503 instead of fabricating zeros. Labels are fixed status classes; metrics never use user-supplied paths, IDs, email addresses, tenant IDs, or arbitrary headers.
+The metrics listener caps concurrent requests at four. Concurrent scrapes and readiness checks share a bounded worker snapshot request. `/live` checks listener lifecycle only; `/ready` additionally probes worker responsiveness without killing a slow worker. A stalled worker makes the scrape return 503 instead of fabricating zeros. Labels are fixed status classes; metrics never use user-supplied paths, IDs, email addresses, tenant IDs, or arbitrary headers.
 
 | Metric | Type | Notes |
 | --- | --- | --- |
@@ -111,7 +121,7 @@ Scraping does not add application request counts. Counters belong to the lifetim
 ## Verification
 
 ```bash
-dart test test/supervisor_test.dart test/broadcast_runtime_test.dart --concurrency=1
+dart test test/supervisor_test.dart test/broadcast_runtime_test.dart test/trusted_proxy_test.dart --concurrency=1
 dart build cli --target tool/runtime_smoke.dart --output build/runtime-smoke
 ./build/runtime-smoke/bundle/bin/runtime_smoke
 ```

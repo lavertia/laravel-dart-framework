@@ -17,12 +17,12 @@
 | 5 CLI | Standalone global laravel launcher, local project dispatch | Implemented; [installed CLI verified](https://github.com/lavertia/laravel-dart/actions/runs/47304701574) |
 | 5B | SMTP/identity delivery, SQL/mail notifications, private S3 object CRUD, core Inertia v3 protocol, local authorized WebSocket broadcast, code generators | Implemented within scoped foundation; [CI passed](https://github.com/lavertia/laravel-dart-framework/actions/runs/47304890754) |
 | 6A | HTTP admission cap, absolute JSON body deadline, request IDs, bounded metrics and local benchmark harness | Implemented; [CI passed](https://github.com/lavertia/laravel-dart-framework/actions/runs/47304890754) on 0.13.0-dev.1 |
-| 5 follow-up | Presigned S3 downloads, multipart streaming, broader Inertia features and distributed WebSocket fan-out | Deferred; presigned URL integration returned 403 |
+| 5 follow-up | Presigned S3 downloads, multipart streaming, Inertia SSR/advanced application features and distributed WebSocket fan-out | Deferred; presigned URL integration returned 403 |
 | 6B | Multi-isolate supervisor, graceful drain, Prometheus, comparative benchmarks, contributor security review and deployment | Implemented in 0.14.0-dev.1; release CI verification in progress |
 
 Acceptance: documented API, passing unit and integration tests, AOT builds, explicit security threat model, measured performance. Do not claim full parity prematurely.
 
-Phase 2 foundation acceptance: all scoped milestones implemented and verified against PostgreSQL 18, SQLite and MySQL 8.4 over trusted TLS. This closes the planned database/ORM milestone, not complete Eloquent feature parity. Phase 3A and 3B are implemented and verified within the defined identity foundation scope.
+Phase 2 foundation acceptance: all scoped milestones implemented and verified against PostgreSQL 18 and SQLite, plus MySQL 8.4 over trusted TLS. This closes the planned database/ORM milestone, not complete Eloquent feature parity. Phase 3A and 3B are implemented and verified within the defined identity foundation scope.
 
 Phase 3 acceptance: 50 passing framework tests across three SQL drivers, including password reset races, stamp-based invalidation, roles, HTTP session rotation, CSRF and shared rate limits. Email transport is an application-owned delivery adapter; production mail/outbox, MFA/passkeys, idle timeout, broader identity administration and independent security review remain outside this milestone.
 
