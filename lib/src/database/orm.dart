@@ -132,13 +132,24 @@ final class Repository<T> {
       attributes['created_at'] = now;
       attributes['updated_at'] = now;
     }
-    final row = await QueryBuilder(session, model.table).insert(attributes);
+    final row = await QueryBuilder(session, model.table).insert(attributes, returningKey: model.primaryKey);
     return model.decode(row);
   }
 
   Future<bool> update(Object id, Map<String, Object?> values) async {
     final attributes = model._attributes(values);
     if (model.timestamps) attributes['updated_at'] = DateTime.now().toUtc();
+    if (dialectOf(session) == SqlDialect.mysql) {
+      Future<bool> updateLocked(DatabaseSession tx) async {
+        final query = model.rows(tx).where(model.primaryKey, id);
+        if (await query.firstForUpdate() == null) return false;
+        await query.update(attributes);
+        return true;
+      }
+      final current = session;
+      if (current is DatabaseConnection) return current.transaction(updateLocked);
+      return updateLocked(current);
+    }
     return await _byId(id).update(attributes) == 1;
   }
 

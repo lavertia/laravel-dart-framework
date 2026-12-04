@@ -21,7 +21,27 @@ jobs:
           --health-interval 5s
           --health-timeout 5s
           --health-retries 20
+      mysql:
+        image: mysql:8.4
+        env:
+          MYSQL_ROOT_PASSWORD: local_ci_root
+          MYSQL_DATABASE: laravel_mysql_test
+          MYSQL_USER: laravel
+          MYSQL_PASSWORD: local_ci_password
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 -uroot -plocal_ci_root"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 30
     env:
+      RUN_MYSQL_TESTS: '1'
+      MYSQL_HOST: 127.0.0.1
+      MYSQL_PORT: '3306'
+      MYSQL_DATABASE: laravel_mysql_test
+      MYSQL_USERNAME: laravel
+      MYSQL_PASSWORD: local_ci_password
       RUN_POSTGRES_TESTS: '1'
       DB_HOST: 127.0.0.1
       DB_PORT: '5432'

@@ -8,11 +8,12 @@ enum Comparison {
 }
 
 /// Only simple identifiers are supported. No user-supplied SQL fragments.
-String quoteIdentifier(String identifier) {
+String quoteIdentifier(String identifier, {SqlDialect dialect = SqlDialect.postgres}) {
   if (!RegExp(r'^[A-Za-z_][A-Za-z0-9_]{0,62}$').hasMatch(identifier)) {
     throw ArgumentError('Invalid SQL identifier.');
   }
-  return '"' + identifier + '"';
+  final quote = dialect == SqlDialect.mysql ? '`' : '"';
+  return quote + identifier + quote;
 }
 
 final class SqlQuery {
@@ -40,13 +41,14 @@ final class QueryBuilder {
   QueryBuilder(this.session, this.tableName)
       : _columns = const [], _filters = const [], _orders = const [],
         _limit = null, _offset = null {
-    quoteIdentifier(tableName);
+    _quote(tableName);
   }
 
   QueryBuilder._(this.session, this.tableName, this._columns, this._filters,
       this._orders, this._limit, this._offset);
 
   final DatabaseSession session;
+  String _quote(String name) => quoteIdentifier(name, dialect: dialectOf(session));
   final String tableName;
   final List<String> _columns;
   final List<_Predicate> _filters;
@@ -56,14 +58,14 @@ final class QueryBuilder {
 
   QueryBuilder select(List<String> columns) {
     if (columns.isEmpty) throw ArgumentError('Expected at least one column.');
-    columns.forEach(quoteIdentifier);
+    columns.forEach(_quote);
     return QueryBuilder._(session, tableName, List.unmodifiable(columns),
         _filters, _orders, _limit, _offset);
   }
 
   QueryBuilder where(String column, Object? value,
       {Comparison comparison = Comparison.equal}) {
-    quoteIdentifier(column);
+    _quote(column);
     if (value == null && comparison != Comparison.equal &&
         comparison != Comparison.notEqual) {
       throw ArgumentError('NULL requires equal or notEqual.');
@@ -75,7 +77,7 @@ final class QueryBuilder {
 
   /// Empty lists match no rows. Use bounded batches for large key sets.
   QueryBuilder whereIn(String column, Iterable<Object> values) {
-    quoteIdentifier(column);
+    _quote(column);
     final items = List<Object>.unmodifiable(values);
     if (items.length > 1000) {
       throw ArgumentError('whereIn supports at most 1000 values per predicate.');
@@ -87,7 +89,7 @@ final class QueryBuilder {
   }
 
   QueryBuilder orderBy(String column, {bool descending = false}) {
-    quoteIdentifier(column);
+    _quote(column);
     return QueryBuilder._(session, tableName, _columns, _filters,
         [..._orders, (column: column, descending: descending)], _limit, _offset);
   }
@@ -107,7 +109,7 @@ final class QueryBuilder {
   String _where(List<Object?> parameters) {
     if (_filters.isEmpty) return '';
     return ' WHERE ' + _filters.map((filter) {
-      final column = quoteIdentifier(filter.column);
+      final column = _quote(filter.column);
       if (filter.inList) {
         final values = filter.value as List<Object>;
         if (values.isEmpty) return '1 = 0';
@@ -130,20 +132,21 @@ final class QueryBuilder {
 
   SqlQuery toSelect() {
     final parameters = <Object?>[];
-    final columns = _columns.isEmpty ? '*' : _columns.map(quoteIdentifier).join(', ');
+    final columns = _columns.isEmpty ? '*' : _columns.map(_quote).join(', ');
     final buffer = StringBuffer('SELECT ' + columns + ' FROM ' +
-        quoteIdentifier(tableName) + _where(parameters));
+        _quote(tableName) + _where(parameters));
     if (_orders.isNotEmpty) {
       buffer.write(' ORDER BY ' + _orders.map((order) =>
-          quoteIdentifier(order.column) + (order.descending ? ' DESC' : ' ASC')).join(', '));
+          _quote(order.column) + (order.descending ? ' DESC' : ' ASC')).join(', '));
     }
     if (_limit != null) {
       parameters.add(_limit);
       buffer.write(' LIMIT ' + dialectOf(session).parameter(parameters.length));
     }
     if (_offset != null) {
-      if (_limit == null && dialectOf(session) == SqlDialect.sqlite) {
-        buffer.write(' LIMIT -1');
+      if (_limit == null) {
+        if (dialectOf(session) == SqlDialect.sqlite) buffer.write(' LIMIT -1');
+        if (dialectOf(session) == SqlDialect.mysql) buffer.write(' LIMIT 18446744073709551615');
       }
       parameters.add(_offset);
       buffer.write(' OFFSET ' + dialectOf(session).parameter(parameters.length));
@@ -165,7 +168,7 @@ final class QueryBuilder {
   Future<int> count() async {
     final parameters = <Object?>[];
     final result = await _run(SqlQuery(
-        'SELECT COUNT(*) AS total FROM ' + quoteIdentifier(tableName) +
+        'SELECT COUNT(*) AS total FROM ' + _quote(tableName) +
             _where(parameters), parameters));
     return result.rows.single['total'] as int;
   }
@@ -183,17 +186,54 @@ final class QueryBuilder {
     return Page(rows, total, page, perPage);
   }
 
-  Future<Row> insert(Map<String, Object?> values) async {
+  SqlQuery _insertQuery(Map<String, Object?> values, {bool returning = false}) {
     if (values.isEmpty) throw ArgumentError('Insert requires values.');
     if (_filters.isNotEmpty || _orders.isNotEmpty || _columns.isNotEmpty ||
         _limit != null || _offset != null) {
       throw StateError('Insert requires an unmodified table query.');
     }
-    final columns = values.keys.map(quoteIdentifier).join(', ');
-    final placeholders = List.generate(values.length, (i) => dialectOf(session).parameter(i + 1)).join(', ');
-    final result = await _run(SqlQuery('INSERT INTO ' + quoteIdentifier(tableName) +
-        ' (' + columns + ') VALUES (' + placeholders + ') RETURNING *', values.values));
-    return result.rows.single;
+    final columns = values.keys.map(_quote).join(', ');
+    final placeholders = List.generate(values.length,
+        (i) => dialectOf(session).parameter(i + 1)).join(', ');
+    return SqlQuery('INSERT INTO ' + _quote(tableName) + ' (' + columns +
+        ') VALUES (' + placeholders + ')' + (returning ? ' RETURNING *' : ''),
+        values.values);
+  }
+
+  Future<int> insertOnly(Map<String, Object?> values) async =>
+      (await _run(_insertQuery(values))).affectedRows;
+
+  /// MySQL emulates RETURNING by reading the unique primary key within the
+  /// same transaction. Keyless/pivot tables must use insertOnly instead.
+  Future<Row> insert(Map<String, Object?> values, {String returningKey = 'id'}) async {
+    if (dialectOf(session) != SqlDialect.mysql) {
+      return (await _run(_insertQuery(values, returning: true))).rows.single;
+    }
+    _quote(returningKey);
+    final statement = _insertQuery(values);
+    Future<Row> insertAndRead(DatabaseSession tx) async {
+      final result = await tx.execute(statement.sql, parameters: statement.parameters);
+      final key = values[returningKey] ?? result.lastInsertId;
+      if (key == null || key == 0 || result.affectedRows != 1) {
+        throw StateError('MySQL insert requires a unique supplied or generated key.');
+      }
+      final row = await QueryBuilder(tx, tableName).where(returningKey, key).first();
+      if (row == null) throw StateError('Inserted row was not found.');
+      return row;
+    }
+    final current = session;
+    if (current is DatabaseConnection) return current.transaction(insertAndRead);
+    return insertAndRead(current);
+  }
+
+  /// Lock a single selected row within an explicit MySQL/PostgreSQL transaction.
+  Future<Row?> firstForUpdate() async {
+    if (session is DatabaseConnection || dialectOf(session) == SqlDialect.sqlite) {
+      throw StateError('Row locking requires an explicit server transaction.');
+    }
+    final query = limit(1).toSelect();
+    final rows = (await _run(SqlQuery(query.sql + ' FOR UPDATE', query.parameters))).rows;
+    return rows.isEmpty ? null : rows.first;
   }
 
   void _guardWrite() {
@@ -208,11 +248,11 @@ final class QueryBuilder {
     if (values.isEmpty) throw ArgumentError('Update requires values.');
     final parameters = <Object?>[];
     final assignments = values.entries.map((entry) {
-      final column = quoteIdentifier(entry.key);
+      final column = _quote(entry.key);
       parameters.add(entry.value);
       return column + ' = ' + dialectOf(session).parameter(parameters.length);
     }).join(', ');
-    final sql = 'UPDATE ' + quoteIdentifier(tableName) + ' SET ' +
+    final sql = 'UPDATE ' + _quote(tableName) + ' SET ' +
         assignments + _where(parameters);
     return (await _run(SqlQuery(sql, parameters))).affectedRows;
   }
@@ -220,7 +260,7 @@ final class QueryBuilder {
   Future<int> delete() async {
     _guardWrite();
     final parameters = <Object?>[];
-    final sql = 'DELETE FROM ' + quoteIdentifier(tableName) + _where(parameters);
+    final sql = 'DELETE FROM ' + _quote(tableName) + _where(parameters);
     return (await _run(SqlQuery(sql, parameters))).affectedRows;
   }
 }

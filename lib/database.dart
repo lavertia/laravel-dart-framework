@@ -10,3 +10,4 @@ export 'src/database/model.dart';
 export 'src/database/orm.dart';
 export 'src/database/relations.dart';
 export 'src/database/sqlite.dart';
+export 'src/database/mysql.dart';

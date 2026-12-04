@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.6.0-dev.1
+
+- Add MySQL 8.4 driver, prepared parameter binding, pooling, MySQL SQL grammar, and same-transaction insert/read by unique key.
+- Introduce dirty migration markers and connection-scoped migration lock for nontransactional DDL; reject DDL in normal MySQL transactions.
+- MySQL integration and regression CI pending.
+
 ## 0.5.0-dev.1
 
 - Add SQLite 3.9.2 driver in a dedicated isolate, serialized transactions, file persistence, WAL and foreign-key enforcement.
