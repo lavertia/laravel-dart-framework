@@ -17,6 +17,15 @@ final class Request {
   final HttpRequest _raw;
   final int _maxBodyBytes;
   final Map<String, String> params;
+  final Map<Type, Object> _attributes = {};
+
+  /// Typed request-local context for trusted middleware; never global state.
+  T? attribute<T extends Object>() => _attributes[T] as T?;
+
+  void setAttribute<T extends Object>(T value) {
+    if (_attributes.containsKey(T)) throw StateError('Request attribute already set.');
+    _attributes[T] = value;
+  }
   Future<Map<String, Object?>>? _json;
 
   String get method => _raw.method;

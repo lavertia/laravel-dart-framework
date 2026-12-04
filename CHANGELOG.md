@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.7.0-dev.1
+
+- Phase 3A: Argon2id password hashing in bounded isolates; persistent SHA-256-digested opaque tokens with expiration/revocation, subject validation, request-local bearer guard and typed policies.
+- Add portable auth token migration, HTTP authorization tests and native authentication smoke.
+- Verification pending. Password login, account management, distributed rate limiting, sessions and CSRF remain planned.
+
 ## 0.6.0-dev.2
 
 - Add correlated whereHas, whereBetween, aggregates and explicit read-only joins.

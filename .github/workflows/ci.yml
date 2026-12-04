@@ -79,6 +79,8 @@ jobs:
       - run: ./build/server/bundle/bin/server route:list
       - run: dart build cli --target=bin/sqlite_smoke.dart --output=build/sqlite
       - run: ./build/sqlite/bundle/bin/sqlite_smoke
+      - run: dart build cli --target=bin/auth_smoke.dart --output=build/auth
+      - run: ./build/auth/bundle/bin/auth_smoke
       - name: Remove MySQL container
         if: always()
         run: docker rm -f lavertia-mysql-ci || true
