@@ -198,8 +198,8 @@ class Translations with BaseTranslations<AppLocale, Translations> {
 	/// en: 'Too many attempts. Wait a moment before trying again.'
 	String get rateLimited => 'Too many attempts. Wait a moment before trying again.';
 
-	/// en: 'Your secure session could not be accessed. Unlock your device and try again.'
-	String get storageError => 'Your secure session could not be accessed. Unlock your device and try again.';
+	/// en: 'Your secure session is unavailable. Unlock your device and reopen this application.'
+	String get storageError => 'Your secure session is unavailable. Unlock your device and reopen this application.';
 
 	/// en: 'The server could not complete the request. Try again.'
 	String get serverError => 'The server could not complete the request. Try again.';
@@ -286,7 +286,7 @@ extension on Translations {
 			'conflictError' => 'This SKU is already in use. Choose another SKU.',
 			'notFoundError' => 'This product no longer exists. Refresh the catalog.',
 			'rateLimited' => 'Too many attempts. Wait a moment before trying again.',
-			'storageError' => 'Your secure session could not be accessed. Unlock your device and try again.',
+			'storageError' => 'Your secure session is unavailable. Unlock your device and reopen this application.',
 			'serverError' => 'The server could not complete the request. Try again.',
 			'unknownError' => 'The request could not be completed. Try again.',
 			'localLogout' => 'You are signed out on this device; server revocation could not be confirmed.',

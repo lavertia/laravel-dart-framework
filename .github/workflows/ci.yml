@@ -174,7 +174,8 @@ jobs:
           set -e
           test "$code" = 9
           "$RUNNER_TEMP/laravel" --cli-version
-      - run: dart format --output=none --set-exit-if-changed .
+      - name: Format backend sources independently of optional package resolution
+        run: dart format --output=none --set-exit-if-changed lib bin test tool example benchmarks
       - run: dart analyze
       - run: dart test --concurrency=1
       - name: Check published Pub security advisories

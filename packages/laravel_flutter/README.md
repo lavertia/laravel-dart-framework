@@ -75,4 +75,4 @@ flutter analyze
 flutter test
 ```
 
-The tests cover late restore/login completion, logout during login, expiry racing a new session, server invalidation, disposal, storage-origin isolation, corrupt records and redacted failures. The web-only storage selection test must run with a browser test target; native secure-store tests inject the plugin boundary and do not invoke a real Keychain or Keystore. The example has separate widget, catalog Cubit and real-backend integration tests.
+The tests cover late restore/login completion, logout during login, expiry racing a new session, server invalidation, disposal, storage-origin isolation, corrupt records and redacted failures. The same web-only storage selection/refusal assertions run in the example's real browser integration suite. Native secure-store tests inject the plugin boundary and do not invoke a real Keychain or Keystore. The example has separate widget, catalog Cubit and real-backend integration tests.

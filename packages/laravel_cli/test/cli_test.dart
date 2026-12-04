@@ -35,6 +35,9 @@ final class FakeProcesses implements CliProcessRunner {
       final stage = Directory(arguments.last);
       await Directory('${stage.path}/lib').create();
       await File('${stage.path}/lib/main.dart').writeAsString('old SDK demo');
+      await File(
+        '${stage.path}/pubspec.lock',
+      ).writeAsString('SDK counter-app lock');
       await Directory('${stage.path}/test').create();
       await File(
         '${stage.path}/test/widget_test.dart',
@@ -79,6 +82,8 @@ Future<void> project(Directory root) async {
 }
 
 const assets = {
+  'pubspec.lock':
+      'packages:\n  laravel_flutter:\n    description:\n      path: "../../packages/laravel_flutter"\n      relative: true\n',
   'pubspec.yaml':
       'name: laravel_flutter_catalog\ndependencies:\n  laravel_flutter:\n    path: ../../packages/laravel_flutter\n',
   'lib/main.dart': "import 'package:laravel_flutter_catalog/app.dart';\n",
@@ -180,6 +185,11 @@ void main() {
       ).readAsString();
       expect(pubspec, contains('name: flutter_app'));
       expect(pubspec, contains('path: packages/laravel_flutter'));
+      final lock = await File(
+        '${root.path}/flutter_app/pubspec.lock',
+      ).readAsString();
+      expect(lock, contains('path: "packages/laravel_flutter"'));
+      expect(lock, isNot(contains('../../packages')));
       expect(
         await File('${root.path}/flutter_app/lib/main.dart').readAsString(),
         contains('package:flutter_app/'),

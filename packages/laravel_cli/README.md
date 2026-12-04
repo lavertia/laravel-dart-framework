@@ -77,7 +77,7 @@ Inside a trusted starter or one of its subdirectories:
 laravel install:flutter --dry-run
 laravel install:flutter
 cd flutter_app
-flutter pub get
+flutter pub get --enforce-lockfile
 flutter test
 flutter run -d macos \
   --dart-define=API_BASE_URL=http://127.0.0.1:8080 \
@@ -106,11 +106,12 @@ excluded by the backend's analyzer configuration, analyze the backend's explicit
 source directories or add that exclusion yourself.
 
 Optional `laravel_contracts`, `laravel_client`, and `laravel_flutter` package
-sources are vendored under the client's `packages/` directory. Relative sibling
+sources are vendored under the client's `packages/` directory. The verified app
+lockfile is embedded too, with only those local package paths adjusted. Relative sibling
 package references stay local, so the installed CLI needs neither its source
 checkout nor runtime template downloads. These are a reviewed snapshot; updating
 the CLI does not alter existing generated clients. Flutter/pub package downloads
-are requested explicitly by `flutter pub get`, after scaffolding.
+are requested explicitly by `flutter pub get --enforce-lockfile`, after scaffolding.
 
 For CI, the official Flutter flags `CI=true FLUTTER_SUPPRESS_ANALYTICS=true`
 prevent interactive telemetry behavior and disable analytics; for example:

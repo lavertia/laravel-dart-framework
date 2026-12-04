@@ -149,4 +149,10 @@ final class Response {
     ...headers,
     name.toLowerCase(): value,
   }, onUpgrade: onUpgrade);
+
+  /// Removes a response header without changing its body or upgrade callback.
+  Response withoutHeader(String name) => Response._(status, body, {
+    for (final entry in headers.entries)
+      if (entry.key.toLowerCase() != name.toLowerCase()) entry.key: entry.value,
+  }, onUpgrade: onUpgrade);
 }

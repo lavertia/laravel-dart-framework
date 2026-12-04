@@ -42,6 +42,7 @@ Future<void> main(List<String> arguments) async {
     const ['lib', 'test', 'integration_test', 'test_driver', 'assets'],
     const [
       'pubspec.yaml',
+      'pubspec.lock',
       'analysis_options.yaml',
       'slang.yaml',
       'build.yaml',
@@ -77,6 +78,7 @@ Future<void> main(List<String> arguments) async {
   }
   for (final name in [
     'pubspec.yaml',
+    'pubspec.lock',
     'lib/main.dart',
     'packages/laravel_contracts/pubspec.yaml',
     'packages/laravel_client/pubspec.yaml',
@@ -84,6 +86,27 @@ Future<void> main(List<String> arguments) async {
   ]) {
     if (!assets.containsKey(name))
       throw StateError('Incomplete Flutter assets: missing $name.');
+  }
+  // flutter create can replace the app lock with its small counter-app lock,
+  // even with --no-pub. Never embed that incomplete SDK template snapshot.
+  for (final dependency in [
+    'laravel_contracts',
+    'laravel_client',
+    'laravel_flutter',
+    'flutter_bloc',
+    'flutter_secure_storage',
+    'material_ui',
+    'slang',
+    'slang_flutter',
+  ]) {
+    if (!RegExp(
+      '^  $dependency:',
+      multiLine: true,
+    ).hasMatch(assets['pubspec.lock']!)) {
+      throw StateError(
+        'Flutter template lockfile is incomplete. Restore its reviewed app lock before syncing.',
+      );
+    }
   }
   final keys = assets.keys.toList()..sort();
   String literal(String value) => jsonEncode(value).replaceAll(r'$', r'\$');

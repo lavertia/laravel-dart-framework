@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -32,6 +33,31 @@ void main() {
   const memberEmail = String.fromEnvironment('TEST_MEMBER_EMAIL');
   const memberPassword = String.fromEnvironment('TEST_MEMBER_PASSWORD');
   const allowLoopback = bool.fromEnvironment('ALLOW_INSECURE_LOOPBACK');
+
+  testWidgets(
+    'web storage is memory only and refuses persistent bearer storage',
+    (tester) async {
+      final origin = Uri.parse('https://api.example.test');
+      final store = createPlatformTokenStore(apiBaseUrl: origin);
+      expect(store, isA<MemoryTokenStore>());
+      await store.write(
+        StoredToken(
+          value: 'ld_' + 'a' * 43,
+          expiresAt: DateTime.now().add(const Duration(minutes: 10)),
+          origin: origin.origin,
+        ),
+      );
+      expect(await store.read(), isNotNull);
+      expect(await createPlatformTokenStore(apiBaseUrl: origin).read(), isNull);
+      expect(
+        () => FlutterSecureTokenStore(apiBaseUrl: origin),
+        throwsUnsupportedError,
+      );
+      await store.clear();
+      expect(await store.read(), isNull);
+    },
+    skip: !kIsWeb,
+  );
 
   testWidgets(
     'real API: authentication, pagination, create/edit/delete, validation and forbidden writes',

@@ -172,6 +172,7 @@ final class CorsPolicy {
   }, status: 403).withHeader('cache-control', 'no-store');
 
   static Response _allow(Response response, String origin) => response
+      .withoutHeader('access-control-allow-credentials')
       .withHeader('access-control-allow-origin', origin)
       .withHeader('access-control-expose-headers', 'x-request-id, retry-after')
       .withHeader('cache-control', 'no-store');

@@ -325,7 +325,7 @@ final class LaravelCli {
         write('Inertia: npm ci; npm run build; open /inertia after serving.');
       if (options.containsKey('flutter'))
         write(
-          'Flutter: cd flutter_app; flutter pub get; flutter run with an explicit API_BASE_URL.',
+          'Flutter: cd flutter_app; flutter pub get --enforce-lockfile; flutter run with an explicit API_BASE_URL.',
         );
       return 0;
     } finally {
@@ -352,6 +352,7 @@ final class LaravelCli {
 
   void _validateAssets() {
     if (!flutterAssets.containsKey('pubspec.yaml') ||
+        !flutterAssets.containsKey('pubspec.lock') ||
         !flutterAssets.containsKey('lib/main.dart') ||
         !flutterAssets.containsKey('tool/configure_platforms.dart') ||
         !flutterAssets.containsKey('packages/laravel_client/pubspec.yaml') ||
@@ -368,7 +369,7 @@ final class LaravelCli {
       _relative(entry.key);
       if (entry.key.startsWith('.') ||
           entry.key.contains('/.') ||
-          {'pubspec.lock', '.env'}.contains(entry.key))
+          entry.key == '.env')
         throw const CliUsageException('Unsafe Flutter template file.');
       total += utf8.encode(entry.value).length;
       if (total > 8388608)
@@ -462,6 +463,12 @@ final class LaravelCli {
             'path: packages/',
           );
         }
+        if (entry.key == 'pubspec.lock') {
+          content = content.replaceAll(
+            'path: "../../packages/',
+            'path: "packages/',
+          );
+        }
         if (!entry.key.startsWith('packages/'))
           content = content
               .replaceAll('package:flutter_catalog/', 'package:$packageName/')
@@ -482,7 +489,7 @@ final class LaravelCli {
           'Backend files were not changed. Optional package sources are vendored in the client packages directory.',
         );
         write(
-          'Next: cd $relative; flutter pub get; flutter run with an explicit API_BASE_URL.',
+          'Next: cd $relative; flutter pub get --enforce-lockfile; flutter run with an explicit API_BASE_URL.',
         );
       }
     } finally {

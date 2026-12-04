@@ -3,6 +3,24 @@ import 'package:laravel_dart_framework/testing.dart';
 import 'package:test/test.dart';
 
 void main() {
+  test('header removal preserves ordinary and upgrade responses', () {
+    final response = Response.json({'value': 1}, status: 201)
+        .withHeader('x-keep', 'yes')
+        .withHeader('access-control-allow-credentials', 'true')
+        .withoutHeader('Access-Control-Allow-Credentials');
+    expect(response.status, 201);
+    expect(response.body, '{"value":1}');
+    expect(response.headers['x-keep'], 'yes');
+    expect(response.headers['content-type'], 'application/json; charset=utf-8');
+    expect(response.headers['access-control-allow-credentials'], isNull);
+    final upgrade = Response.websocket((_) async {});
+    final filtered = upgrade
+        .withHeader('x-remove', 'yes')
+        .withoutHeader('X-REMOVE');
+    expect(filtered.onUpgrade, same(upgrade.onUpgrade));
+    expect(filtered.status, 101);
+    expect(filtered.headers, upgrade.headers);
+  });
   test('CORS requires exact bounded origins and explicit local HTTP', () {
     for (final origin in [
       '*',
@@ -54,6 +72,12 @@ void main() {
               (_) =>
                   Response.json({'data': []})
                       .withHeader('vary', 'Accept-Encoding'),
+            );
+            router.get(
+              '/api/downstream-credentials',
+              (_) =>
+                  Response.json({'data': []})
+                      .withHeader('access-control-allow-credentials', 'true'),
             );
             router.post('/api/products', (_) {
               mutations++;
@@ -144,6 +168,22 @@ void main() {
       );
       expect(mutations, 0);
     });
+
+    test(
+      'approved origins cannot enable cookie credentials downstream',
+      () async {
+        final response = await client.request(
+          'GET',
+          '/api/downstream-credentials',
+          headers: {'origin': 'https://app.test'},
+        );
+        expect(response.status, 200);
+        expect(response.headers['access-control-allow-origin'], [
+          'https://app.test',
+        ]);
+        expect(response.headers['access-control-allow-credentials'], isNull);
+      },
+    );
 
     test(
       'preflight rejects unsupported methods, headers and malformed lists',

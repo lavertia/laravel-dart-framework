@@ -5,6 +5,9 @@ on:
   pull_request:
 permissions:
   contents: read
+concurrency:
+  group: optional-clients-${{ github.ref }}
+  cancel-in-progress: true
 env:
   CI: 'true'
   FLUTTER_SUPPRESS_ANALYTICS: 'true'
@@ -51,6 +54,7 @@ jobs:
           dart tool/native_smoke.dart build/laravel/bundle/bin/laravel
   flutter-web:
     runs-on: ubuntu-latest
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
       - uses: ./.github/actions/setup-flutter
@@ -61,6 +65,7 @@ jobs:
           flutter analyze
           flutter test --no-pub
       - name: Verify memory-only browser token storage
+        timeout-minutes: 8
         working-directory: packages/laravel_flutter
         env:
           CHROME_EXECUTABLE: /usr/bin/google-chrome
@@ -85,6 +90,7 @@ jobs:
           name: flutter-dependency-audit
           path: examples/flutter_catalog/build/security/
   flutter-macos:
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:

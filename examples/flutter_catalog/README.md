@@ -12,7 +12,11 @@ The new Flutter CLI command scaffolds SDK platform files and vendors the optiona
 
 ```sh
 cd examples/flutter_catalog
+catalog_lock_backup="$(mktemp)"
+cp pubspec.lock "$catalog_lock_backup"
 flutter create --no-pub --platforms=android,ios,macos,web --project-name=laravel_flutter_catalog .
+mv "$catalog_lock_backup" pubspec.lock
+unset catalog_lock_backup
 dart tool/configure_platforms.dart
 flutter pub get
 dart run build_runner build
@@ -20,7 +24,7 @@ flutter analyze
 flutter test
 ```
 
-The configuration script adds the required native permissions and entitlements. It validates expected SDK template structure before writing and is safe to rerun on its output. Review an error instead of forcing it over customized platform files.
+Flutter 3.50 platform generation replaces the lockfile even with `--no-pub`, so these commands preserve the checked-in dependency lock. The configuration script adds the required native permissions and entitlements. It validates expected SDK template structure before writing and is safe to rerun on its output. Review an error instead of forcing it over customized platform files.
 
 ## Run on a Mac
 
@@ -133,7 +137,7 @@ flutter drive \
   --dart-define-from-file=/tmp/laravel-flutter-fixture.json
 ```
 
-The flow performs real HTTP authentication and product CRUD, checks pagination, server validation, SKU conflicts, logout and a forbidden member write. It injects `MemoryTokenStore` so the fixture cannot leave credentials in a developer's native keychain. It does not prove native Keychain/Keystore behavior, distribution signing, push notifications or physical-device compatibility. Test those on the intended signed platforms before distributing a native application.
+The browser suite also verifies that the default token store is transient memory and that persistent bearer storage is refused on web. The flow performs real HTTP authentication and product CRUD, checks pagination, server validation, SKU conflicts, logout and a forbidden member write. It injects `MemoryTokenStore` so the fixture cannot leave credentials in a developer's native keychain. It does not prove native Keychain/Keystore behavior, distribution signing, push notifications or physical-device compatibility. Test those on the intended signed platforms before distributing a native application.
 
 The integration package's tests are separate:
 

@@ -91,7 +91,7 @@ class TranslationsAr extends Translations with BaseTranslations<AppLocale, Trans
 	@override String get conflictError => 'رمز المنتج مستخدم. اختر رمزًا آخر.';
 	@override String get notFoundError => 'المنتج لم يعد موجودًا. حدّث الكتالوج.';
 	@override String get rateLimited => 'محاولات كثيرة. انتظر قليلًا قبل المحاولة مجددًا.';
-	@override String get storageError => 'تعذّر الوصول إلى الجلسة الآمنة. افتح قفل الجهاز وأعد المحاولة.';
+	@override String get storageError => 'الجلسة الآمنة غير متاحة. افتح قفل الجهاز وأعد فتح التطبيق.';
 	@override String get serverError => 'تعذّر على الخادم إكمال الطلب. أعد المحاولة.';
 	@override String get unknownError => 'تعذّر إكمال الطلب. أعد المحاولة.';
 	@override String get localLogout => 'تم تسجيل الخروج من هذا الجهاز، لكن تعذّر تأكيد إلغاء الجلسة في الخادم.';
@@ -162,7 +162,7 @@ extension on TranslationsAr {
 			'conflictError' => 'رمز المنتج مستخدم. اختر رمزًا آخر.',
 			'notFoundError' => 'المنتج لم يعد موجودًا. حدّث الكتالوج.',
 			'rateLimited' => 'محاولات كثيرة. انتظر قليلًا قبل المحاولة مجددًا.',
-			'storageError' => 'تعذّر الوصول إلى الجلسة الآمنة. افتح قفل الجهاز وأعد المحاولة.',
+			'storageError' => 'الجلسة الآمنة غير متاحة. افتح قفل الجهاز وأعد فتح التطبيق.',
 			'serverError' => 'تعذّر على الخادم إكمال الطلب. أعد المحاولة.',
 			'unknownError' => 'تعذّر إكمال الطلب. أعد المحاولة.',
 			'localLogout' => 'تم تسجيل الخروج من هذا الجهاز، لكن تعذّر تأكيد إلغاء الجلسة في الخادم.',

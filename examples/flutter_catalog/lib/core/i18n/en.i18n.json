@@ -51,7 +51,7 @@
   "conflictError": "This SKU is already in use. Choose another SKU.",
   "notFoundError": "This product no longer exists. Refresh the catalog.",
   "rateLimited": "Too many attempts. Wait a moment before trying again.",
-  "storageError": "Your secure session could not be accessed. Unlock your device and try again.",
+  "storageError": "Your secure session is unavailable. Unlock your device and reopen this application.",
   "serverError": "The server could not complete the request. Try again.",
   "unknownError": "The request could not be completed. Try again.",
   "localLogout": "You are signed out on this device; server revocation could not be confirmed.",
